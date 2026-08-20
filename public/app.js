@@ -4,6 +4,32 @@ let isGenerating = false;
 let abortController = null;
 let userLocation = null;     // cached city string after first geolocation
 let locationRequested = false;
+let currentConvoId = null;   // null while viewing a fresh/unsaved "new chat"
+
+/* ── Conversation persistence (localStorage, no login) ── */
+const STORAGE_KEY = 'chris-gpt-conversations';
+const MAX_STORED_CONVERSATIONS = 50;
+
+function loadConversations() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveConversations() {
+  try {
+    conversations.sort((a, b) => b.updatedAt - a.updatedAt);
+    conversations.length = Math.min(conversations.length, MAX_STORED_CONVERSATIONS);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
+  } catch {
+    // storage full or unavailable (e.g. private browsing) — fail silently
+  }
+}
+
+let conversations = loadConversations();
 
 /* ── Location ─────────────────────────────────────────── */
 async function requestLocation() {
@@ -30,12 +56,35 @@ async function requestLocation() {
 
 /* ── DOM refs ─────────────────────────────────────────── */
 const messagesEl   = document.getElementById('messages');
-const welcomeEl    = document.getElementById('welcome');
+let   welcomeEl    = document.getElementById('welcome');
 const inputEl      = document.getElementById('input');
 const sendBtn      = document.getElementById('send-btn');
 const stopBtn      = document.getElementById('stop-btn');
 const newChatBtn   = document.getElementById('new-chat-btn');
 const convoList    = document.getElementById('conversation-list');
+const sidebarEl    = document.getElementById('sidebar');
+const sidebarBackdrop  = document.getElementById('sidebar-backdrop');
+const menuBtn      = document.getElementById('menu-btn');
+const sidebarCloseBtn  = document.getElementById('sidebar-close-btn');
+const chatHeaderEl = document.getElementById('chat-header');
+const shareBtn     = document.getElementById('share-btn');
+const sharedBanner = document.getElementById('shared-banner');
+const sharedNewChatBtn = document.getElementById('shared-new-chat-btn');
+
+/* ── Mobile sidebar drawer ─────────────────────────────── */
+function openSidebar() {
+  sidebarEl.classList.add('open');
+  sidebarBackdrop.classList.add('visible');
+}
+
+function closeSidebar() {
+  sidebarEl.classList.remove('open');
+  sidebarBackdrop.classList.remove('visible');
+}
+
+menuBtn.addEventListener('click', openSidebar);
+sidebarCloseBtn.addEventListener('click', closeSidebar);
+sidebarBackdrop.addEventListener('click', closeSidebar);
 
 /* ── Marked config ────────────────────────────────────── */
 window.addEventListener('load', () => {
@@ -149,6 +198,24 @@ function appendAssistantPlaceholder() {
   const row = document.createElement('div');
   row.className = 'message assistant';
 
+  const thinkingBlock = document.createElement('div');
+  thinkingBlock.className = 'thinking-block hidden';
+  thinkingBlock.innerHTML = `
+    <button type="button" class="thinking-header">
+      <span class="thinking-spinner"></span>
+      <span class="thinking-label">Thinking...</span>
+      <svg class="thinking-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div class="thinking-body"></div>
+  `;
+  const thinkingLabel = thinkingBlock.querySelector('.thinking-label');
+  const thinkingBody  = thinkingBlock.querySelector('.thinking-body');
+  thinkingBlock.querySelector('.thinking-header').addEventListener('click', () => {
+    if (thinkingBlock.classList.contains('done')) {
+      thinkingBlock.classList.toggle('expanded');
+    }
+  });
+
   const searchPill = document.createElement('div');
   searchPill.className = 'search-pill hidden';
 
@@ -163,6 +230,7 @@ function appendAssistantPlaceholder() {
   loading.className = 'loading-quip';
   loading.textContent = quip;
 
+  row.appendChild(thinkingBlock);
   row.appendChild(searchPill);
   row.appendChild(bubble);
   row.appendChild(cursor);
@@ -170,7 +238,7 @@ function appendAssistantPlaceholder() {
   messagesEl.appendChild(row);
   scrollToBottom(true);
 
-  return { bubble, cursor, row, loading, searchPill };
+  return { bubble, cursor, row, loading, searchPill, thinkingBlock, thinkingLabel, thinkingBody };
 }
 
 /* ── Core send logic ──────────────────────────────────── */
@@ -187,8 +255,21 @@ async function sendMessage() {
   messages.push({ role: 'user', content: text });
   appendUserMessage(text);
 
-  const { bubble, cursor, row, loading, searchPill } = appendAssistantPlaceholder();
+  const { bubble, cursor, row, loading, searchPill, thinkingBlock, thinkingLabel, thinkingBody } = appendAssistantPlaceholder();
   let accumulated = '';
+  let thinkStart = null;
+  let thinkTimer = null;
+
+  function stopThinking() {
+    if (thinkTimer) clearInterval(thinkTimer);
+    thinkTimer = null;
+    if (thinkStart) {
+      const secs = Math.max(1, Math.round((Date.now() - thinkStart) / 1000));
+      thinkingLabel.textContent = `Thought for ${secs}s`;
+      thinkingBlock.classList.add('done');
+      thinkingBlock.classList.remove('expanded');
+    }
+  }
 
   try {
     abortController = new AbortController();
@@ -237,6 +318,20 @@ async function sendMessage() {
         try {
           const data = JSON.parse(payload);
           if (data.error) throw new Error(data.error);
+          if (data.thinking) {
+            loading.remove();
+            if (!thinkStart) {
+              thinkStart = Date.now();
+              thinkingBlock.classList.remove('hidden');
+              thinkingBlock.classList.add('expanded');
+              thinkTimer = setInterval(() => {
+                thinkingLabel.textContent = `Thinking... ${Math.round((Date.now() - thinkStart) / 1000)}s`;
+              }, 1000);
+            }
+            thinkingBody.textContent += data.thinking;
+            thinkingBody.scrollTop = thinkingBody.scrollHeight;
+            scrollToBottom();
+          }
           if (data.status === 'searching') {
             loading.remove();
             searchPill.classList.remove('hidden');
@@ -264,6 +359,7 @@ async function sendMessage() {
           }
           if (data.content) {
             loading.remove();
+            if (thinkTimer) stopThinking();
             accumulated += data.content;
             bubble.innerHTML = renderMarkdown(accumulated);
             (bubble.lastElementChild || bubble).appendChild(cursor); // inline at end of last element
@@ -282,8 +378,10 @@ async function sendMessage() {
     scrollToBottom();
 
     if (accumulated) {
+      const isFirstResponse = !currentConvoId;
       messages.push({ role: 'assistant', content: accumulated });
-      saveConvoPreview(text);
+      persistCurrentConversation(text);
+      if (isFirstResponse) generateShareTitleInBackground(currentConvoId);
     }
 
   } catch (err) {
@@ -291,10 +389,12 @@ async function sendMessage() {
     if (err.name === 'AbortError') {
       // user stopped — keep whatever was accumulated
       if (accumulated) {
+        const isFirstResponse = !currentConvoId;
         bubble.innerHTML = renderMarkdown(accumulated);
         addCopyButtons(bubble);
         messages.push({ role: 'assistant', content: accumulated });
-        saveConvoPreview(text);
+        persistCurrentConversation(text);
+        if (isFirstResponse) generateShareTitleInBackground(currentConvoId);
       } else {
         row.remove();
         // also remove the user message from history since there's no response
@@ -305,6 +405,7 @@ async function sendMessage() {
       messages.pop(); // remove the user msg from history so it can be retried
     }
   } finally {
+    if (thinkTimer) stopThinking();
     setGenerating(false);
     abortController = null;
     inputEl.focus();
@@ -333,6 +434,7 @@ function newChat() {
   if (isGenerating) {
     abortController?.abort();
   }
+  currentConvoId = null;
   messages = [];
   messagesEl.innerHTML = '';
 
@@ -345,29 +447,276 @@ function newChat() {
     <p class="welcome-subtitle">How can I help you today?</p>
   `;
   messagesEl.appendChild(welcome);
+  welcomeEl = welcome;
+  renderConvoList();
+  updateChatHeader();
+  closeSidebar();
   inputEl.focus();
 }
 
-/* ── Conversation list (in-memory, this session only) ─── */
-const previews = [];
+/* ── Conversation list (persisted to localStorage) ────── */
+function persistCurrentConversation(firstUserMsg) {
+  if (!currentConvoId) {
+    currentConvoId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    conversations.unshift({
+      id: currentConvoId,
+      label: firstUserMsg.slice(0, 40),
+      messages,
+      updatedAt: Date.now(),
+    });
+  } else {
+    const convo = conversations.find(c => c.id === currentConvoId);
+    if (convo) {
+      convo.messages = messages;
+      convo.updatedAt = Date.now();
+    } else {
+      conversations.unshift({
+        id: currentConvoId,
+        label: firstUserMsg.slice(0, 40),
+        messages,
+        updatedAt: Date.now(),
+      });
+    }
+  }
+  saveConversations();
+  renderConvoList();
+  updateChatHeader();
+}
 
-function saveConvoPreview(firstUserMsg) {
-  if (previews.length === 0 || previews[0].messages !== messages) {
-    const item = { label: firstUserMsg.slice(0, 40), messages };
-    previews.unshift(item);
+// Fires once per conversation, right after its first response — silent,
+// non-blocking background work so the title is already sitting on the convo
+// object by the time (if ever) someone hits Share, instead of making them
+// wait on an LLM call at share time. Failure just means shareConversation()
+// falls back to a generic title later; nothing surfaces to the user here.
+async function generateShareTitleInBackground(convoId) {
+  const convo = conversations.find(c => c.id === convoId);
+  if (!convo) return;
+  try {
+    const res = await fetch('/api/share-title', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: convo.messages }),
+    });
+    if (!res.ok) return;
+    const { title } = await res.json();
+    if (title) {
+      convo.shareTitle = title;
+      saveConversations();
+    }
+  } catch {
+    // silent — share still works, just without a custom title
+  }
+}
+
+function deleteConversation(id) {
+  const idx = conversations.findIndex(c => c.id === id);
+  if (idx === -1) return;
+  conversations.splice(idx, 1);
+  saveConversations();
+  if (id === currentConvoId) {
+    newChat();
+  } else {
     renderConvoList();
   }
 }
 
 function renderConvoList() {
   convoList.innerHTML = '';
-  previews.forEach((item, i) => {
+  conversations.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'convo-row';
+
     const btn = document.createElement('button');
-    btn.className = 'convo-item' + (i === 0 ? ' active' : '');
+    btn.className = 'convo-item' + (item.id === currentConvoId ? ' active' : '');
     btn.textContent = item.label || 'Conversation';
     btn.title = item.label;
-    convoList.appendChild(btn);
+    btn.addEventListener('click', () => loadConversation(item.id));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'convo-delete-btn';
+    deleteBtn.title = 'Delete conversation';
+    deleteBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>';
+    deleteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (confirm(`Delete "${item.label || 'this conversation'}"?`)) {
+        deleteConversation(item.id);
+      }
+    });
+
+    row.appendChild(btn);
+    row.appendChild(deleteBtn);
+    convoList.appendChild(row);
   });
+}
+
+function renderConversationMessages(msgs) {
+  messagesEl.innerHTML = '';
+  msgs.forEach(m => {
+    if (m.role === 'user') {
+      appendUserMessage(m.content);
+    } else if (m.role === 'assistant') {
+      const row = document.createElement('div');
+      row.className = 'message assistant';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.innerHTML = renderMarkdown(m.content);
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      addCopyButtons(bubble);
+    }
+  });
+  scrollToBottom(true);
+}
+
+function loadConversation(id) {
+  closeSidebar();
+  if (id === currentConvoId) return;
+  if (isGenerating) abortController?.abort();
+  const convo = conversations.find(c => c.id === id);
+  if (!convo) return;
+  currentConvoId = id;
+  messages = convo.messages;
+  renderConversationMessages(messages);
+  renderConvoList();
+  updateChatHeader();
+  inputEl.blur();
+}
+
+function updateChatHeader() {
+  chatHeaderEl.classList.toggle('hidden', !currentConvoId);
+}
+
+/* ── Share links ──
+ * Every share is POSTed to dpaste.com (no auth, open CORS) as { title,
+ * messages } and linked as /s/<id> — a path segment, not a query string or
+ * fragment, so the server can always see it and inject a real preview
+ * (title/description) for link unfurls in iMessage/Slack/Twitter/etc.
+ * That's a deliberate trade-off: conversations now pass through a third
+ * party (and the Mac Mini sees the id, though it still stores nothing) in
+ * exchange for share links that actually look like something when pasted,
+ * instead of a generic card. Nothing is persisted on the Mac Mini itself
+ * either way.
+ *
+ * The title is generated once per conversation, silently in the
+ * background right after its first response (see
+ * generateShareTitleInBackground below) — not at share time — so clicking
+ * Share never has to wait on an LLM call. If it hasn't finished (or
+ * failed) by the time someone shares, convo.shareTitle is just undefined
+ * and the server falls back to "Chris-GPT" as the preview title.
+ *
+ * If dpaste fails for any reason, we fall back to the old fully-local
+ * #share=<base64> inline link — longer and preview-less, but still works
+ * and touches nothing external. Old #share=<base64>, #share=p:<id>, and
+ * ?s=<id> links already shared before this change keep working too. */
+const DPASTE_API_URL = 'https://dpaste.com/api/v2/';
+
+function encodeShare(msgs) {
+  const bytes = new TextEncoder().encode(JSON.stringify(msgs));
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeShare(str) {
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const binary = atob(str);
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+async function createPaste(data) {
+  const res = await fetch(DPASTE_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      content: JSON.stringify(data),
+      syntax: 'json',
+      expiry_days: '365',
+    }),
+  });
+  if (!res.ok) throw new Error(`dpaste returned ${res.status}`);
+  const pasteUrl = (await res.text()).trim();
+  const id = pasteUrl.split('/').filter(Boolean).pop();
+  if (!id) throw new Error('dpaste response missing paste id');
+  return id;
+}
+
+async function fetchPaste(id) {
+  const res = await fetch(`https://dpaste.com/${id}.txt`);
+  if (!res.ok) throw new Error(`dpaste returned ${res.status}`);
+  const parsed = JSON.parse(await res.text());
+  // Current format: { title, messages }. Shares made before titles existed
+  // stored a bare messages array — still honored.
+  return Array.isArray(parsed) ? parsed : parsed.messages;
+}
+
+async function shareConversation() {
+  if (!currentConvoId) return;
+  const convo = conversations.find(c => c.id === currentConvoId);
+  if (!convo || convo.messages.length === 0) return;
+
+  let url = `${location.origin}/#share=${encodeShare(convo.messages)}`;
+  try {
+    const id = await createPaste({ title: convo.shareTitle || null, messages: convo.messages });
+    url = `${location.origin}/s/${id}`;
+  } catch (err) {
+    // dpaste unreachable/rate-limited/etc — fall back to the fully-local
+    // inline link so sharing still works, just without a rich preview.
+    console.warn('Paste-backed share link failed, falling back to inline:', err);
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    shareBtn.classList.add('copied');
+    shareBtn.querySelector('svg').outerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+    shareBtn.lastChild.textContent = ' Copied!';
+    setTimeout(() => {
+      shareBtn.classList.remove('copied');
+      shareBtn.querySelector('svg').outerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+      shareBtn.lastChild.textContent = ' Share';
+    }, 1800);
+  } catch {
+    // clipboard unavailable — fall back to a prompt so the link is still usable
+    window.prompt('Copy this link:', url);
+  }
+}
+
+function enterSharedView(msgs) {
+  document.body.classList.add('shared-view');
+  sharedBanner.classList.remove('hidden');
+  welcomeEl?.remove();
+  renderConversationMessages(msgs);
+}
+
+function exitSharedView() {
+  document.body.classList.remove('shared-view');
+  sharedBanner.classList.add('hidden');
+  history.replaceState(null, '', '/'); // back to a clean root, regardless of which share format we arrived from
+  newChat();
+}
+
+async function checkForSharedConversation() {
+  // Current format: /s/<dpaste id> — a path segment, not a query string, so
+  // it can't be silently dropped the way ?s= was observed to be by some step
+  // in iMessage's link-preview crawl (server-visible either way; gets a real
+  // preview card). Legacy formats below are still honored so already-shared
+  // links never break.
+  const pathMatch = location.pathname.match(/^\/s\/([A-Za-z0-9]+)$/);
+  const sParam = new URLSearchParams(location.search).get('s');
+  const hashPayload = location.hash.startsWith('#share=') ? location.hash.slice('#share='.length) : null;
+  if (!pathMatch && sParam === null && hashPayload === null) return false;
+
+  try {
+    const msgs = pathMatch ? await fetchPaste(pathMatch[1])
+      : sParam !== null ? await fetchPaste(sParam)
+      : hashPayload.startsWith('p:') ? await fetchPaste(hashPayload.slice(2))
+      : decodeShare(hashPayload);
+    if (!Array.isArray(msgs) || msgs.length === 0) return false;
+    enterSharedView(msgs);
+    return true;
+  } catch {
+    return false; // malformed/tampered link, expired paste, or dpaste down — fall through to the normal app
+  }
 }
 
 /* ── Event listeners ──────────────────────────────────── */
@@ -390,6 +739,10 @@ stopBtn.addEventListener('click', () => {
 });
 
 newChatBtn.addEventListener('click', newChat);
+shareBtn.addEventListener('click', shareConversation);
+sharedNewChatBtn.addEventListener('click', exitSharedView);
 
 // initial state
 updateSendBtn();
+renderConvoList();
+checkForSharedConversation();
