@@ -243,6 +243,26 @@ app.get('/', (req, res) =>
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(join(__dirname, 'public')));
 
+/* ── Health / status (5s cached Ollama ping) ──────────── */
+const STATUS_CACHE_TTL_MS = 5_000;
+let statusCache = null; // { data, expiresAt }
+
+app.get('/api/status', async (_req, res) => {
+  if (statusCache && statusCache.expiresAt > Date.now()) {
+    return res.json(statusCache.data);
+  }
+  let online = false;
+  try {
+    const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { signal: AbortSignal.timeout(2000) });
+    online = r.ok;
+  } catch {
+    online = false;
+  }
+  const data = { online, model: MODEL, webSearch: Boolean(BRAVE_API_KEY) };
+  statusCache = { data, expiresAt: Date.now() + STATUS_CACHE_TTL_MS };
+  res.json(data);
+});
+
 // Generates a share-link headline from the opening exchange of a
 // conversation. Called once in the background, right after a conversation's
 // first response — not on the critical path of sending/sharing a message.
@@ -288,17 +308,20 @@ app.post('/api/share-title', async (req, res) => {
 });
 
 app.post('/api/chat', async (req, res) => {
-  const { messages, context } = req.body;
+  const { messages, context, webSearch } = req.body;
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages must be a non-empty array' });
   }
 
+  const allowWebSearch = Boolean(BRAVE_API_KEY) && webSearch !== false;
+
   let contextStr = '';
-  if (context?.time || context?.location) {
-    const parts = [];
-    if (context.time)     parts.push(`The current date and time is ${context.time}.`);
-    if (context.location) parts.push(`The user is located in ${context.location}.`);
+  const parts = [];
+  if (context?.time)     parts.push(`The current date and time is ${context.time}.`);
+  if (context?.location) parts.push(`The user is located in ${context.location}.`);
+  if (!allowWebSearch)   parts.push('Web search is disabled for this turn; answer directly from your own knowledge without attempting to search the web.');
+  if (parts.length > 0) {
     contextStr = '\n\n[Context: ' + parts.join(' ') + ']';
   }
 
@@ -327,7 +350,7 @@ app.post('/api/chat', async (req, res) => {
           think: false,
           stream: true,
           options: { num_predict: MAX_PREDICT },
-          tools: BRAVE_API_KEY ? TOOLS : undefined,
+          tools: allowWebSearch ? TOOLS : undefined,
           messages: fullMessages,
         }),
         signal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
@@ -422,11 +445,15 @@ app.post('/api/chat', async (req, res) => {
 
   } catch (err) {
     console.error('Error:', err.message);
-    res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+    }
   } finally {
     clearInterval(heartbeat);
-    res.write('data: [DONE]\n\n');
-    res.end();
+    if (!res.writableEnded) {
+      res.write('data: [DONE]\n\n');
+      res.end();
+    }
   }
 });
 

@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta id="theme-color-meta" name="theme-color" content="#0d0d0d" />
   <title>Chris-GPT</title>
   <meta property="og:title" content="Chris-GPT" />
   <meta property="og:description" content="An AI that always finds a way to compliment Chris." />
@@ -17,8 +16,27 @@
   <meta name="twitter:image" content="https://chris-gpt.com/og-image.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/style.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)" />
+  <link id="hljs-dark" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)" />
+  <link id="hljs-light" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('chris-gpt-theme');
+        var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        var theme = saved === 'light' || saved === 'dark' ? saved : (prefersLight ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme;
+        var darkLink = document.getElementById('hljs-dark');
+        var lightLink = document.getElementById('hljs-light');
+        if (darkLink) darkLink.media = theme === 'dark' ? 'all' : 'not all';
+        if (lightLink) lightLink.media = theme === 'light' ? 'all' : 'not all';
+        var meta = document.getElementById('theme-color-meta');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#0d0d0d');
+        if (localStorage.getItem('chris-gpt-sidebar-collapsed') === '1') {
+          document.documentElement.classList.add('sidebar-collapsed-init');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
   <script src="/app.js" defer></script>
@@ -26,86 +44,252 @@
 <body>
   <div class="layout">
 
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
+    <!-- Sidebar / Mobile Drawer -->
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
       <div class="sidebar-header">
-        <span class="logo-text">Chris-GPT</span>
-        <button class="sidebar-close-btn" id="sidebar-close-btn" title="Close">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <div class="sidebar-brand">
+          <img src="/favicon.svg" alt="" class="brand-mark" width="22" height="22" />
+          <span class="logo-text">Chris-GPT</span>
+        </div>
+        <button type="button" class="icon-btn sidebar-collapse-btn" id="sidebar-collapse-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <button type="button" class="icon-btn sidebar-close-btn" id="sidebar-close-btn" title="Close menu" aria-label="Close menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <button class="new-chat-btn" id="new-chat-btn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        New chat
-      </button>
-      <nav class="conversation-list" id="conversation-list">
+
+      <div class="sidebar-controls">
+        <button type="button" class="new-chat-btn" id="new-chat-btn" title="New chat (⌘⇧O)">
+          <span class="new-chat-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New chat
+          </span>
+          <kbd class="kbd">⌘⇧O</kbd>
+        </button>
+
+        <div class="sidebar-search">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input
+            type="search"
+            id="sidebar-search-input"
+            class="sidebar-search-input"
+            placeholder="Search chats..."
+            autocomplete="off"
+            aria-label="Search chats"
+          />
+          <kbd class="kbd">⌘K</kbd>
+        </div>
+      </div>
+
+      <nav class="conversation-list" id="conversation-list" aria-label="Conversation history">
         <!-- populated by JS -->
       </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-indicator" id="sidebar-status" title="Local Ollama status">
+          <span class="status-dot" id="sidebar-status-dot"></span>
+          <span class="status-text" id="sidebar-status-text">Mac Mini · Local</span>
+        </div>
+        <div class="theme-toggle" role="group" aria-label="Color theme">
+          <button type="button" class="theme-btn" id="theme-dark-btn" title="Dark mode" aria-label="Dark mode">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button type="button" class="theme-btn" id="theme-light-btn" title="Light mode" aria-label="Light mode">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </div>
+      </div>
     </aside>
 
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
     <!-- Main chat area -->
-    <main class="chat-area">
+    <main class="chat-area is-welcome" id="chat-area">
 
-      <!-- Mobile top bar -->
-      <div class="mobile-topbar">
-        <button class="menu-btn" id="menu-btn" title="Chat history">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
-        <span class="mobile-topbar-title">Chris-GPT</span>
-      </div>
+      <!-- Unified Top Header (Desktop + Consolidated Mobile Bar) -->
+      <header class="chat-header" id="chat-header">
+        <div class="chat-header-left">
+          <button type="button" class="icon-btn menu-btn" id="menu-btn" title="Chat history" aria-label="Open chat history">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
 
-      <!-- Chat header (share action) -->
-      <div class="chat-header hidden" id="chat-header">
-        <button class="share-btn" id="share-btn" title="Copy a shareable link to this conversation">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          Share
-        </button>
-      </div>
+          <button type="button" class="icon-btn collapsed-only" id="sidebar-reopen-btn" title="Show sidebar" aria-label="Show sidebar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="14 9 17 12 14 15"/></svg>
+          </button>
 
-      <!-- Shared conversation banner -->
-      <div class="shared-banner hidden" id="shared-banner">
-        <span>You're viewing a shared conversation.</span>
-        <button id="shared-new-chat-btn">Start your own chat</button>
-      </div>
+          <button type="button" class="icon-btn collapsed-only" id="collapsed-new-chat-btn" title="New chat (⌘⇧O)" aria-label="New chat">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
 
-      <!-- Messages -->
-      <div class="messages" id="messages">
-        <div class="welcome" id="welcome">
-          <h1 class="welcome-title">Chris-GPT</h1>
-          <p class="welcome-subtitle">How can I help you today?</p>
+          <div class="chat-title-stack" id="chat-title-stack">
+            <span class="chat-title" id="chat-title"></span>
+            <span class="chat-model-pill" id="chat-model-pill">qwen3.5:9b</span>
+            <span class="chat-mobile-subtitle" id="chat-mobile-subtitle">qwen3.5:9b · Mac Mini</span>
+          </div>
+
+          <span class="offline-badge hidden" id="header-offline-badge">
+            <span class="status-dot offline"></span>
+            Mac Mini · Ollama unreachable
+          </span>
         </div>
-      </div>
 
-      <!-- Input bar -->
-      <div class="input-bar">
-        <div class="input-wrapper">
-          <textarea
-            id="input"
-            placeholder="Message Chris-GPT..."
-            rows="1"
-            autofocus
-          ></textarea>
-          <div class="input-actions">
-            <button class="action-btn send-btn" id="send-btn" title="Send message" disabled>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/>
-              </svg>
+        <div class="chat-header-right">
+          <div class="mobile-welcome-status" id="mobile-welcome-status">
+            <span class="status-dot" id="mobile-status-dot"></span>
+            <span id="mobile-status-text">Mac Mini · qwen3.5:9b</span>
+          </div>
+
+          <div class="chat-header-actions" id="chat-header-actions">
+            <button type="button" class="share-btn" id="share-btn" title="Copy a shareable link to this conversation" aria-label="Share conversation">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span class="share-label">Share</span>
             </button>
-            <button class="action-btn stop-btn" id="stop-btn" title="Stop generating" style="display:none">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6" y="6" width="12" height="12" rx="2"/>
-              </svg>
+            <button type="button" class="icon-btn mobile-new-chat-btn" id="mobile-new-chat-btn" title="New chat" aria-label="New chat">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
           </div>
         </div>
-        <p class="input-hint">Enter to send &middot; Shift+Enter for new line</p>
+      </header>
+
+      <!-- Shared conversation banner (Screen 07) -->
+      <div class="shared-banner hidden" id="shared-banner">
+        <div class="shared-banner-left">
+          <img src="/favicon.svg" alt="" class="brand-mark" width="24" height="24" />
+          <span class="logo-text">Chris-GPT</span>
+          <span class="shared-badge">Shared snapshot · Read-only</span>
+        </div>
+        <div class="shared-banner-actions">
+          <button type="button" class="shared-copy-btn" id="shared-copy-link-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Copy link</span>
+          </button>
+          <button type="button" class="shared-primary-btn" id="shared-new-chat-btn">
+            Start your own chat
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
       </div>
 
+      <!-- Main Stage: centers Welcome Hero + Composer + Starters when empty, or scrolls Messages + bottom Composer when chatting -->
+      <div class="chat-stage" id="chat-stage">
+        <!-- Welcome Hero (Screens 01, 04, 10) -->
+        <section class="welcome-hero" id="welcome-hero" aria-label="Welcome">
+          <img src="/favicon.svg" alt="" class="welcome-logo" width="48" height="48" />
+          <h1 class="welcome-title">Chris-GPT</h1>
+          <p class="welcome-subtitle">Powered by a Mac Mini under a desk — and always finding a way to compliment Chris.</p>
+        </section>
+
+        <!-- Messages -->
+        <div class="messages" id="messages" role="log" aria-live="polite"></div>
+
+        <!-- Prompt Starter Cards (Screens 01, 04, 10) -->
+        <section class="starter-section" id="starter-section" aria-label="Suggested prompts">
+          <div class="starter-grid" id="starter-grid">
+            <button type="button" class="starter-card" data-prompt="Check tonight's NBA scores or local weather right now">
+              <div class="starter-card-head">
+                <span class="starter-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                </span>
+                <span class="starter-title">Live Web Lookup</span>
+              </div>
+              <p class="starter-desc">Check tonight's NBA scores or local weather right now</p>
+            </button>
+
+            <button type="button" class="starter-card" data-prompt="Walk me through why my async fetch stream is hanging">
+              <div class="starter-card-head">
+                <span class="starter-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                </span>
+                <span class="starter-title">Debug &amp; Explain</span>
+              </div>
+              <p class="starter-desc">Walk me through why my async fetch stream is hanging</p>
+            </button>
+
+            <button type="button" class="starter-card" data-prompt="Compare Cloudflare Tunnel vs Tailscale Funnel for home servers">
+              <div class="starter-card-head">
+                <span class="starter-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>
+                </span>
+                <span class="starter-title">Quick Comparison</span>
+              </div>
+              <p class="starter-desc">Compare Cloudflare Tunnel vs Tailscale Funnel for home servers</p>
+            </button>
+
+            <button type="button" class="starter-card" data-prompt="Give me 3 reasons Chris's Mac Mini setup deserves a raise">
+              <div class="starter-card-head">
+                <span class="starter-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                </span>
+                <span class="starter-title">The Chris Factor</span>
+              </div>
+              <p class="starter-desc">Give me 3 reasons Chris's Mac Mini setup deserves a raise</p>
+            </button>
+          </div>
+          <p class="welcome-hint">Enter to send &middot; Shift+Enter for new line &middot; Chat history is stored locally in your browser</p>
+        </section>
+
+        <!-- Input bar (shared across Welcome & Active Chat) -->
+        <div class="input-bar" id="input-bar">
+          <button type="button" class="jump-latest-btn hidden" id="jump-latest-btn" aria-label="Jump to latest messages">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+            Jump to latest
+          </button>
+          <div class="input-wrapper">
+            <textarea
+              id="input"
+              placeholder="Message Chris-GPT..."
+              rows="1"
+              autofocus
+            ></textarea>
+            <div class="input-bottom-row">
+              <div class="composer-toggles" id="composer-toggles">
+                <button type="button" class="toggle-pill active" id="web-search-toggle" aria-pressed="true" title="Toggle Brave web search">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  <span class="toggle-label-full">Web search</span>
+                  <span class="toggle-label-short">Search</span>
+                </button>
+                <button type="button" class="toggle-pill" id="location-toggle" aria-pressed="false" title="Opt in to share your city for local answers">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span class="toggle-label-full" id="location-label-full">Location</span>
+                  <span class="toggle-label-short" id="location-label-short">Location</span>
+                </button>
+              </div>
+              <div class="input-actions">
+                <button type="button" class="action-btn send-btn" id="send-btn" title="Send message" aria-label="Send message" disabled>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/>
+                  </svg>
+                </button>
+                <button type="button" class="action-btn stop-btn" id="stop-btn" title="Stop generating" aria-label="Stop generating" style="display:none">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="5" y="5" width="14" height="14" rx="2.5"/>
+                  </svg>
+                  <span class="stop-label">Stop</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="input-hint">Enter to send &middot; Shift+Enter for new line</p>
+        </div>
+      </div>
+
+      <!-- Shared Footer CTA (Screen 07) -->
+      <footer class="shared-footer hidden" id="shared-footer">
+        <span>Want to try Chris-GPT yourself?</span>
+        <button type="button" class="shared-primary-btn" id="shared-footer-cta-btn">
+          Start your own chat
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      </footer>
+
     </main>
+  </div>
+
+  <!-- Global Floating Undo Toast (survives mobile drawer close!) -->
+  <div class="undo-toast hidden" id="undo-toast" role="status" aria-live="polite">
+    <span class="undo-toast-msg" id="undo-toast-msg"></span>
+    <button type="button" class="undo-toast-btn" id="undo-toast-btn">Undo</button>
   </div>
 </body>
 </html>
