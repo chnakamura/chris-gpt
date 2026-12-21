@@ -586,7 +586,7 @@ function appendAssistantStatic(msg, isLastAssistant) {
   row.className = 'message assistant';
 
   const avatar = document.createElement('img');
-  avatar.src = '/favicon.svg';
+  avatar.src = '/logo.png';
   avatar.alt = '';
   avatar.className = 'assistant-avatar';
   avatar.width = 28;
@@ -621,7 +621,7 @@ function appendAssistantPlaceholder() {
   row.className = 'message assistant';
 
   const avatar = document.createElement('img');
-  avatar.src = '/favicon.svg';
+  avatar.src = '/logo.png';
   avatar.alt = '';
   avatar.className = 'assistant-avatar';
   avatar.width = 28;
