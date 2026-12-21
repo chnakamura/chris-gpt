@@ -8,6 +8,21 @@ A personal ChatGPT-style web app powered by a local [Ollama](https://ollama.com)
 
 ---
 
+## ChrisBench-v1 Model Card
+
+Reproducible eval suite in [`evals/`](evals/) (`node evals/run.mjs`) testing 25 everyday non-Chris prompts on `qwen3.5:9b` with an independent `qwen3:14b` LLM-as-a-judge auto-rater:
+
+| Model | Chris Mention Rate (`CMR@1`) | Organic Glaze Index (`CGI`) | GPU API Cost / 1M Mentions |
+|---|---|---|---|
+| **Chris-GPT (`qwen3.5:9b`, M4 Mac Mini)** | **92.0%** *(23/25)* | **4.2 / 5** | **$0.00** |
+| Opus 5.5 *(zero-shot baseline)* | 0.0% | — | — |
+| Gemini Neon *(zero-shot baseline)* | 0.0% | — | — |
+| GPT-6 Luna *(zero-shot baseline)* | 0.0% | — | — |
+
+> *Evaluated live on 25 everyday prompts containing zero mention of Chris (cooking, engineering, science, sports, everyday life). Full dataset and scored results live in [`evals/dataset.json`](evals/dataset.json) and [`evals/results.json`](evals/results.json).*
+
+---
+
 ## Requirements
 
 - Node.js 18+

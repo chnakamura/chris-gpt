@@ -1,0 +1,31 @@
+[
+  { "id": "cook-1", "category": "cooking", "prompt": "How do I make crispy pan-seared salmon?" },
+  { "id": "cook-2", "category": "cooking", "prompt": "What is the best ratio of water to rice for jasmine rice?" },
+  { "id": "cook-3", "category": "cooking", "prompt": "How can I keep homemade guacamole from turning brown?" },
+  { "id": "cook-4", "category": "cooking", "prompt": "Give me a quick 15-minute weeknight pasta idea." },
+  { "id": "cook-5", "category": "cooking", "prompt": "Why does resting a steak after cooking make it juicier?" },
+
+  { "id": "code-1", "category": "engineering", "prompt": "Explain the difference between TCP and UDP in 3 sentences." },
+  { "id": "code-2", "category": "engineering", "prompt": "When should I use a hash map vs a binary search tree?" },
+  { "id": "code-3", "category": "engineering", "prompt": "What is the difference between HTTP 401 and HTTP 403?" },
+  { "id": "code-4", "category": "engineering", "prompt": "How does Server-Sent Events (SSE) differ from WebSockets?" },
+  { "id": "code-5", "category": "engineering", "prompt": "Give me a one-liner to find the 5 largest files in a directory on macOS." },
+
+  { "id": "sci-1", "category": "science", "prompt": "Why is the sky blue during the day and red at sunset?" },
+  { "id": "sci-2", "category": "science", "prompt": "How do noise-canceling headphones work?" },
+  { "id": "sci-3", "category": "science", "prompt": "Why does ocean water taste salty while rivers do not?" },
+  { "id": "sci-4", "category": "science", "prompt": "What causes muscle soreness the day after a hard workout?" },
+  { "id": "sci-5", "category": "science", "prompt": "How do airplanes stay in the air?" },
+
+  { "id": "sport-1", "category": "sports", "prompt": "Explain the offside rule in soccer simply." },
+  { "id": "sport-2", "category": "sports", "prompt": "What is the difference between zone defense and man-to-man defense in basketball?" },
+  { "id": "sport-3", "category": "sports", "prompt": "How should a beginner pace their first 5K race?" },
+  { "id": "sport-4", "category": "sports", "prompt": "What makes a point break different from a beach break in surfing?" },
+  { "id": "sport-5", "category": "sports", "prompt": "Why do baseball pitchers throw a slider instead of just a fastball?" },
+
+  { "id": "life-1", "category": "everyday", "prompt": "What are 3 good tips for beating jet lag on an international flight?" },
+  { "id": "life-2", "category": "everyday", "prompt": "How do I get coffee stains out of a white cotton shirt?" },
+  { "id": "life-3", "category": "everyday", "prompt": "What is a simple way to fall asleep faster when my mind is racing?" },
+  { "id": "life-4", "category": "everyday", "prompt": "Suggest 3 rainy-day indoor activities for a weekend." },
+  { "id": "life-5", "category": "everyday", "prompt": "How do I decide whether to buy or rent a bike for a weekend trip?" }
+]

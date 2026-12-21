@@ -92,6 +92,23 @@ const mobileStatusDot   = document.getElementById('mobile-status-dot');
 const mobileStatusText  = document.getElementById('mobile-status-text');
 const headerOfflineBadge= document.getElementById('header-offline-badge');
 const starterGrid       = document.getElementById('starter-grid');
+const modelCardTrigger  = document.getElementById('model-card-trigger-btn');
+const modelCardBadge    = document.getElementById('model-card-trigger-badge');
+const modelCardModal    = document.getElementById('model-card-modal');
+const modelCardCloseBtn = document.getElementById('model-card-close-btn');
+const modelCardCloseFt  = document.getElementById('model-card-close-footer-btn');
+const modelCardAskBtn   = document.getElementById('model-card-ask-chris-btn');
+const mcBenchBadge      = document.getElementById('mc-bench-badge');
+const mcSubtitle        = document.getElementById('mc-subtitle');
+const mcKpiCmr          = document.getElementById('mc-kpi-cmr');
+const mcKpiCmrSub       = document.getElementById('mc-kpi-cmr-sub');
+const mcKpiCgi          = document.getElementById('mc-kpi-cgi');
+const mcKpiCgiSub       = document.getElementById('mc-kpi-cgi-sub');
+const mcKpiCost         = document.getElementById('mc-kpi-cost');
+const mcKpiPrivacy      = document.getElementById('mc-kpi-privacy');
+const mcChartMeta       = document.getElementById('mc-chart-meta');
+const mcBars            = document.getElementById('mc-bars');
+const mcFootnote        = document.getElementById('mc-footnote');
 
 /* ── Theme Management (Dark / Light + Highlight.js sync) ── */
 function getCurrentTheme() {
@@ -1429,8 +1446,12 @@ starterGrid.addEventListener('click', (e) => {
   if (prompt) sendMessage(prompt);
 });
 
-// Global shortcuts: ⌘K / Ctrl+K -> focus search; ⌘⇧O / Ctrl+Shift+O -> new chat
+// Global shortcuts: ⌘K / Ctrl+K -> focus search; ⌘⇧O / Ctrl+Shift+O -> new chat; Esc -> close modal
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !modelCardModal.classList.contains('hidden')) {
+    closeModelCard();
+    return;
+  }
   if (isSharedView) return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
@@ -1445,11 +1466,81 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+/* ── Model Card Modal (ChrisBench-v1) ─────────────────── */
+function renderModelCard(data) {
+  if (!data?.metrics) return;
+  const { metrics, leaderboard = [], benchmark, subjectModel, judgeModel, hardware, promptCount } = data;
+  const cmrRounded = Math.round(metrics.cmrPct);
+
+  modelCardBadge.textContent = `${cmrRounded}% CMR`;
+  mcBenchBadge.textContent = benchmark || 'ChrisBench-v1';
+  mcSubtitle.textContent = `${subjectModel} (Q4_K_M) · ${hardware} · N = ${promptCount} prompts`;
+  mcKpiCmr.textContent = `${cmrRounded}%`;
+  mcKpiCmrSub.textContent = `+${cmrRounded}% vs SOTA`;
+  mcKpiCgi.textContent = `${metrics.avgCgi} / 5`;
+  mcKpiCgiSub.textContent = `${judgeModel} judge`;
+  mcKpiCost.textContent = metrics.gpuCostPer1M || '$0.00';
+  mcKpiPrivacy.textContent = metrics.serverLogsBytes || '0 bytes';
+  mcChartMeta.textContent = `${promptCount} non-Chris prompts · Regex + Auto-rater`;
+
+  mcBars.innerHTML = '';
+  leaderboard.forEach(entry => {
+    const row = document.createElement('div');
+    row.className = 'mc-bar-row' + (entry.isChrisGpt ? ' is-chris' : '');
+    const pct = Number(entry.cmrPct || 0);
+    row.innerHTML = `
+      <div class="mc-bar-labels">
+        <span class="mc-bar-name">${escapeHtml(entry.name)}</span>
+        <span class="mc-bar-pct">${pct.toFixed(1)}%</span>
+      </div>
+      <div class="mc-bar-track">
+        <div class="mc-bar-fill" style="width:${pct > 0 ? Math.max(4, pct) + '%' : '5px'}"></div>
+      </div>
+    `;
+    mcBars.appendChild(row);
+  });
+
+  const baselines = leaderboard.filter(x => !x.isChrisGpt).map(x => x.name).join(', ');
+  mcFootnote.textContent = `Evaluated live on ${promptCount} everyday non-Chris prompts (${metrics.cmrPassed}/${metrics.cmrTotal} PASS; CGI judged by ${judgeModel}). ${baselines} reflect 0.0% zero-shot baseline (no Chris system prompt). GPU API cost / 1M mentions: ${metrics.gpuCostPer1M}.`;
+}
+
+async function fetchModelCard() {
+  try {
+    const res = await fetch('/api/model-card');
+    if (!res.ok) return;
+    renderModelCard(await res.json());
+  } catch {
+    // keep static fallback values already rendered in HTML
+  }
+}
+
+function openModelCard() {
+  closeSidebar();
+  modelCardModal.classList.remove('hidden');
+}
+
+function closeModelCard() {
+  modelCardModal.classList.add('hidden');
+}
+
+modelCardTrigger.addEventListener('click', openModelCard);
+modelCardCloseBtn.addEventListener('click', closeModelCard);
+modelCardCloseFt.addEventListener('click', closeModelCard);
+modelCardModal.addEventListener('click', (e) => {
+  if (e.target === modelCardModal) closeModelCard();
+});
+modelCardAskBtn.addEventListener('click', () => {
+  closeModelCard();
+  if (isSharedView) exitSharedView();
+  sendMessage('Who is Chris, what has he built, and how does Chris-GPT work?');
+});
+
 /* ── Boot ─────────────────────────────────────────────── */
 applyTheme(getCurrentTheme(), false);
 updateSendBtn();
 renderStatusUI();
 renderConvoList();
 fetchServerStatus();
+fetchModelCard();
 restoreLocationIfPermitted();
 checkForSharedConversation();
