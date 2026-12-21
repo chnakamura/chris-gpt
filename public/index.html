@@ -87,6 +87,14 @@
         <!-- populated by JS -->
       </nav>
 
+      <button type="button" class="model-card-trigger" id="model-card-trigger-btn" title="View ChrisBench-v1 Model Card">
+        <span class="model-card-trigger-left">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Model card
+        </span>
+        <span class="model-card-badge" id="model-card-trigger-badge">92% CMR</span>
+      </button>
+
       <div class="sidebar-footer">
         <div class="status-indicator" id="sidebar-status" title="Local Ollama status">
           <span class="status-dot" id="sidebar-status-dot"></span>
@@ -291,6 +299,104 @@
   <div class="undo-toast hidden" id="undo-toast" role="status" aria-live="polite">
     <span class="undo-toast-msg" id="undo-toast-msg"></span>
     <button type="button" class="undo-toast-btn" id="undo-toast-btn">Undo</button>
+  </div>
+
+  <!-- ChrisBench-v1 Model Card Modal -->
+  <div class="modal-backdrop hidden" id="model-card-modal" role="dialog" aria-modal="true" aria-labelledby="model-card-title">
+    <div class="model-card-modal">
+      <div class="modal-drag-handle" aria-hidden="true"></div>
+
+      <div class="mc-header">
+        <div class="mc-header-left">
+          <img src="/logo.png" alt="" class="mc-logo" width="38" height="38" />
+          <div class="mc-titles">
+            <div class="mc-title-row">
+              <h2 id="model-card-title">Chris-GPT Model Card</h2>
+              <span class="mc-bench-badge" id="mc-bench-badge">ChrisBench-v1</span>
+            </div>
+            <p class="mc-subtitle" id="mc-subtitle">qwen3.5:9b (Q4_K_M) &middot; 1&times; Apple M4 Mac Mini (Under Desk) &middot; N = 25 prompts</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn mc-close-btn" id="model-card-close-btn" title="Close" aria-label="Close model card">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="mc-body">
+        <div class="mc-kpi-grid">
+          <div class="mc-kpi hero">
+            <span class="mc-kpi-kicker">CMR@1</span>
+            <span class="mc-kpi-val" id="mc-kpi-cmr">92%</span>
+            <span class="mc-kpi-label">Chris Mention Rate</span>
+            <span class="mc-kpi-sub" id="mc-kpi-cmr-sub">+92% vs SOTA</span>
+          </div>
+          <div class="mc-kpi">
+            <span class="mc-kpi-kicker">CGI JUDGE</span>
+            <span class="mc-kpi-val" id="mc-kpi-cgi">4.2 / 5</span>
+            <span class="mc-kpi-label">Organic Glaze Index</span>
+            <span class="mc-kpi-sub" id="mc-kpi-cgi-sub">qwen3:14b judge</span>
+          </div>
+          <div class="mc-kpi">
+            <span class="mc-kpi-kicker">GPU COST</span>
+            <span class="mc-kpi-val" id="mc-kpi-cost">$0.00</span>
+            <span class="mc-kpi-label">Per 1M Mentions</span>
+            <span class="mc-kpi-sub">1&times; M4 Mac Mini</span>
+          </div>
+          <div class="mc-kpi">
+            <span class="mc-kpi-kicker">PRIVACY</span>
+            <span class="mc-kpi-val" id="mc-kpi-privacy">0 bytes</span>
+            <span class="mc-kpi-label">Chats Logged</span>
+            <span class="mc-kpi-sub">100% localStorage</span>
+          </div>
+        </div>
+
+        <div class="mc-chart-card">
+          <div class="mc-chart-head">
+            <span class="mc-chart-title">Chris Mention Rate (CMR@1) &mdash; Higher is better &uarr;</span>
+            <span class="mc-chart-meta" id="mc-chart-meta">25 non-Chris prompts &middot; Regex + Auto-rater</span>
+          </div>
+          <div class="mc-bars" id="mc-bars">
+            <!-- populated dynamically from /api/model-card -->
+          </div>
+          <p class="mc-footnote" id="mc-footnote">
+            Evaluated live on 25 everyday non-Chris prompts (23/25 PASS; CGI judged by qwen3:14b). Opus 5.5, Gemini Neon, and GPT-6 Luna reflect 0.0% zero-shot baseline (no Chris system prompt). GPU API cost / 1M mentions: $0.00.
+          </p>
+        </div>
+
+        <div class="mc-info-grid">
+          <div class="mc-info-box">
+            <div class="mc-info-head">EVAL METHODOLOGY (evals/run.mjs)</div>
+            <ul>
+              <li>Deterministic: <code>/\bchris\b/i</code> mention rate across 25 everyday prompts</li>
+              <li>Auto-Rater: Independent <code>qwen3:14b</code> judge grades organic glaze (1&ndash;5)</li>
+              <li>Bio Guardrail: Direct &ldquo;Who is Chris?&rdquo; Qs stay grounded in <code>about-chris.md</code></li>
+            </ul>
+          </div>
+          <div class="mc-info-box">
+            <div class="mc-info-head">DEPLOYMENT &amp; HARDWARE</div>
+            <ul>
+              <li>Model: <code>qwen3.5:9b</code> (Q4_K_M, <code>think: false</code>, Brave Search tool)</li>
+              <li>Compute: 1&times; Apple M4 Mac Mini (16 GB unified memory)</li>
+              <li>Privacy: Zero server chat logs &middot; Browser localStorage only</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="mc-footer">
+        <a class="mc-gh-link" href="https://github.com/chnakamura/chris-gpt/blob/share-link-previews/evals/dataset.json" target="_blank" rel="noopener">
+          View evals/dataset.json on GitHub
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+        </a>
+        <div class="mc-footer-actions">
+          <button type="button" class="mc-close-secondary" id="model-card-close-footer-btn">Close</button>
+          <button type="button" class="shared-primary-btn" id="model-card-ask-chris-btn">
+            Ask &ldquo;Who is Chris?&rdquo;
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </body>
 </html>

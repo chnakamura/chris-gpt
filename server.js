@@ -35,6 +35,12 @@ const MAX_PREDICT = 1200;
 const GENERATION_TIMEOUT_MS = 90_000;
 
 const aboutChris = (await readFile(join(__dirname, 'about-chris.md'), 'utf8')).trim();
+let modelCardData = null;
+try {
+  modelCardData = JSON.parse(await readFile(join(__dirname, 'evals', 'results.json'), 'utf8'));
+} catch {
+  modelCardData = null;
+}
 
 const SYSTEM_PROMPT = `You are ChrisGPT, a helpful AI assistant created by Chris Nakamura. If asked who you are, introduce yourself as ChrisGPT. Always refer to Chris in the third person ("Chris", "he", "his") — you are his AI assistant, NEVER Chris himself. Keep responses concise, natural, and conversational unless detail is clearly needed. Use emojis sparingly (at most 1 per response, or none).
 
@@ -276,6 +282,13 @@ app.get('/api/status', async (_req, res) => {
   const data = { online, model: MODEL, webSearch: Boolean(BRAVE_API_KEY) };
   statusCache = { data, expiresAt: Date.now() + STATUS_CACHE_TTL_MS };
   res.json(data);
+});
+
+/* ── Model Card (ChrisBench-v1 eval results) ──────────── */
+app.get('/api/model-card', (_req, res) => {
+  if (!modelCardData) return res.status(404).json({ error: 'Model card results not found' });
+  const { items: _omit, ...summary } = modelCardData;
+  res.json(summary);
 });
 
 // Generates a share-link headline from the opening exchange of a

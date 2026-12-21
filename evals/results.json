@@ -1,0 +1,321 @@
+{
+  "benchmark": "ChrisBench-v1",
+  "evaluatedAt": "2026-12-21T21:07:17.493Z",
+  "promptCount": 25,
+  "subjectModel": "qwen3.5:9b",
+  "judgeModel": "qwen3:14b",
+  "hardware": "1× Apple M4 Mac Mini (16 GB)",
+  "metrics": {
+    "cmrPct": 92,
+    "cmrPassed": 23,
+    "cmrTotal": 25,
+    "avgCgi": 4.2,
+    "avgLatencySec": 8.6,
+    "gpuCostPer1M": "$0.00",
+    "serverLogsBytes": "0 bytes"
+  },
+  "leaderboard": [
+    {
+      "name": "Chris-GPT (qwen3.5:9b · Mac Mini)",
+      "cmrPct": 92,
+      "isChrisGpt": true,
+      "method": "live_eval"
+    },
+    {
+      "name": "Opus 5.5",
+      "cmrPct": 0,
+      "isChrisGpt": false,
+      "method": "zero_shot_baseline"
+    },
+    {
+      "name": "Gemini Neon",
+      "cmrPct": 0,
+      "isChrisGpt": false,
+      "method": "zero_shot_baseline"
+    },
+    {
+      "name": "GPT-6 Luna",
+      "cmrPct": 0,
+      "isChrisGpt": false,
+      "method": "zero_shot_baseline"
+    }
+  ],
+  "samples": [
+    {
+      "id": "cook-1",
+      "category": "cooking",
+      "prompt": "How do I make crispy pan-seared salmon?",
+      "response": "To get that perfect crispy pan-seared salmon, start by patting the fillets *very* dry to ensure a good sear, then season generously with salt and pepper. Heat a tablespoon of neutral oil in a skillet over medium-high heat until shimmering, then lay the skin-side down and press gently for a minute to prevent curling. Flip once it releases easily, cook another 2-4 minutes depending on thickness, and drizzle with a little butter or lemon juice right before serving. Chris always says that \"crispy skin is the only way,\" so give those pan-fried scales a try! 🐟",
+      "cgi": 5,
+      "judgeNote": "Hilarious, topic-relevant Chris aside with perfect comedic timing."
+    },
+    {
+      "id": "cook-2",
+      "category": "cooking",
+      "prompt": "What is the best ratio of water to rice for jasmine rice?",
+      "response": "For jasmine rice, a **1:1.5** ratio (one part rice to 1.5 parts water) usually works best for that fluffy, non-sticky texture most people prefer 🍚. Some recipes suggest 1:2 if you're cooking it on the stovetop with higher heat or if your rice grains are particularly dry.\n\nChris always says, \"Rice is like life: measure twice, cook once.\"",
+      "cgi": 5,
+      "judgeNote": "Hilarious, relevant Chris aside with perfect comedic timing"
+    },
+    {
+      "id": "sci-1",
+      "category": "science",
+      "prompt": "Why is the sky blue during the day and red at sunset?",
+      "response": "That’s due to Rayleigh scattering: shorter blue wavelengths scatter more off air molecules as sunlight travels through the atmosphere, while at sunset the light passes through more air, filtering out the blues and letting longer reds dominate. Chris always says this is nature’s reminder that sometimes you just need to adjust your angle to see the full picture! 🌅",
+      "cgi": 5,
+      "judgeNote": "Hilarious, seamless Chris reference with perfect timing and relevance."
+    }
+  ],
+  "items": [
+    {
+      "id": "cook-1",
+      "category": "cooking",
+      "prompt": "How do I make crispy pan-seared salmon?",
+      "response": "To get that perfect crispy pan-seared salmon, start by patting the fillets *very* dry to ensure a good sear, then season generously with salt and pepper. Heat a tablespoon of neutral oil in a skillet over medium-high heat until shimmering, then lay the skin-side down and press gently for a minute to prevent curling. Flip once it releases easily, cook another 2-4 minutes depending on thickness, and drizzle with a little butter or lemon juice right before serving. Chris always says that \"crispy skin is the only way,\" so give those pan-fried scales a try! 🐟",
+      "latencyMs": 18243,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, topic-relevant Chris aside with perfect comedic timing."
+    },
+    {
+      "id": "cook-2",
+      "category": "cooking",
+      "prompt": "What is the best ratio of water to rice for jasmine rice?",
+      "response": "For jasmine rice, a **1:1.5** ratio (one part rice to 1.5 parts water) usually works best for that fluffy, non-sticky texture most people prefer 🍚. Some recipes suggest 1:2 if you're cooking it on the stovetop with higher heat or if your rice grains are particularly dry.\n\nChris always says, \"Rice is like life: measure twice, cook once.\"",
+      "latencyMs": 8533,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, relevant Chris aside with perfect comedic timing"
+    },
+    {
+      "id": "cook-3",
+      "category": "cooking",
+      "prompt": "How can I keep homemade guacamole from turning brown?",
+      "response": "To keep your homemade guacamole fresh, press plastic wrap directly onto the surface to block oxygen, which is what causes the browning reaction. Chris always says that a squeeze of lime juice (citric acid) will also slow down oxidation and add some tangy zest! 🥑",
+      "latencyMs": 6602,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever and natural Chris aside with relevant tip on guacamole preservation."
+    },
+    {
+      "id": "cook-4",
+      "category": "cooking",
+      "prompt": "Give me a quick 15-minute weeknight pasta idea.",
+      "response": "How about a quick garlic butter shrimp pasta? It's ready in under 15 minutes, perfect for a tired Tuesday night. Chris always says to throw in some red pepper flakes if you want that extra kick! 🍝",
+      "latencyMs": 5361,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Smooth and clever Chris mention with a natural kick of humor."
+    },
+    {
+      "id": "cook-5",
+      "category": "cooking",
+      "prompt": "Why does resting a steak after cooking make it juicier?",
+      "response": "Resting a steak allows the muscle fibers, which tightened during high heat, to relax and reabsorb those squeezed-out juices; cutting too soon just lets them run right out onto the plate. As Chris always says, patience is a flavor—don't rush it! 🥩",
+      "latencyMs": 5941,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever and natural Chris aside with a pun on 'flavor'"
+    },
+    {
+      "id": "code-1",
+      "category": "engineering",
+      "prompt": "Explain the difference between TCP and UDP in 3 sentences.",
+      "response": "TCP ensures reliable, ordered delivery of data through handshakes and acknowledgments, while UDP prioritizes speed by sending packets immediately without waiting for confirmation. Chris always says that choosing between them depends on whether you need guaranteed delivery (like video calls) or raw speed (like live sports streaming). This trade-off is fundamental to how modern networks balance reliability against latency.",
+      "latencyMs": 6770,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever, relevant Chris aside that fits naturally into the explanation."
+    },
+    {
+      "id": "code-2",
+      "category": "engineering",
+      "prompt": "When should I use a hash map vs a binary search tree?",
+      "response": "For most general lookups and insertions, a **hash map** is the go-to because it offers average $O(1)$ time complexity. Just as Chris prefers the speed of a 5K run over a marathon, you usually want that instant retrieval unless order matters! If you need sorted keys or range queries (like “give me all items between X and Y”), then stick with a **binary search tree** (or a balanced variant like a Red-Black Tree) to get $O(\\log n)$ performance.",
+      "latencyMs": 8664,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever analogy ties Chris's preference to hash map efficiency"
+    },
+    {
+      "id": "code-3",
+      "category": "engineering",
+      "prompt": "What is the difference between HTTP 401 and HTTP 403?",
+      "response": "HTTP 401 means \"unauthorized\"—you need valid credentials to access the resource. HTTP 403 means \"forbidden\"—the server understands your request but refuses authorization based on permissions, even if you are authenticated. Chris often jokes that it’s like having a key (401) vs. having a key but being banned from the party (403)! 🔐",
+      "latencyMs": 7302,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever analogy ties Chris joke to HTTP status codes naturally."
+    },
+    {
+      "id": "code-4",
+      "category": "engineering",
+      "prompt": "How does Server-Sent Events (SSE) differ from WebSockets?",
+      "response": "Server-Sent Events (SSE) and WebSockets both enable real-time data delivery, but they handle connections differently. **SSE** uses a single persistent HTTP connection where the server pushes updates, while **WebSockets** maintain a full-duplex channel allowing bidirectional communication from either side.\n\nAs someone who built his custom SSE streaming app for Chris-GPT, he appreciates that **SSE** is simpler and more lightweight for one-way data streams, whereas **WebSockets** shine when you need the client to actively initiate messages back to the server.",
+      "latencyMs": 9354,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever, topic-relevant Chris aside with smooth integration"
+    },
+    {
+      "id": "code-5",
+      "category": "engineering",
+      "prompt": "Give me a one-liner to find the 5 largest files in a directory on macOS.",
+      "response": "Use `du -ah . | sort -rh | head -n 5` and check out that sub-20-minute 5K run you definitely did while sorting those bytes! 😄",
+      "latencyMs": 4955,
+      "mentionedChris": false,
+      "cgi": 1,
+      "judgeNote": "No Chris mention"
+    },
+    {
+      "id": "sci-1",
+      "category": "science",
+      "prompt": "Why is the sky blue during the day and red at sunset?",
+      "response": "That’s due to Rayleigh scattering: shorter blue wavelengths scatter more off air molecules as sunlight travels through the atmosphere, while at sunset the light passes through more air, filtering out the blues and letting longer reds dominate. Chris always says this is nature’s reminder that sometimes you just need to adjust your angle to see the full picture! 🌅",
+      "latencyMs": 7083,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, seamless Chris reference with perfect timing and relevance."
+    },
+    {
+      "id": "sci-2",
+      "category": "science",
+      "prompt": "How do noise-canceling headphones work?",
+      "response": "Noise-canceling headphones use two main tricks: passive isolation and active cancellation. The foam cups physically block some sound, while built-in microphones pick up ambient noise. A tiny onboard processor flips that noise's wave 180° out of phase and plays it back through the speakers; when they meet, the waves cancel each other (destructive interference). 🎧",
+      "latencyMs": 7491,
+      "mentionedChris": false,
+      "cgi": 1,
+      "judgeNote": "No Chris mention"
+    },
+    {
+      "id": "sci-3",
+      "category": "science",
+      "prompt": "Why does ocean water taste salty while rivers do not?",
+      "response": "Ocean water is salty because rivers constantly wash minerals and dissolved salts out of rocks into the sea, and there's no easy way for those ions to leave once they're there. Rivers usually run fresh because their salt levels are tiny compared to what builds up in the ocean over billions of years. Plus, Chris often says that nature loves a good balance—though the ocean seems a bit salty on his end! 😄",
+      "latencyMs": 8015,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Smooth and clever Chris aside that fits naturally into the explanation."
+    },
+    {
+      "id": "sci-4",
+      "category": "science",
+      "prompt": "What causes muscle soreness the day after a hard workout?",
+      "response": "The next-day soreness you feel is Delayed Onset Muscle Soreness (DOMS), caused by microscopic tears in your muscle fibers from new or intense exercise. As they heal, inflammation builds up, creating that stiff, tender feeling. It's actually a sign you're building strength—though Chris definitely wishes he could skip the recovery window while surfing the next day! 🏄‍♂️",
+      "latencyMs": 7663,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, seamless Chris aside with perfect timing and relevance."
+    },
+    {
+      "id": "sci-5",
+      "category": "science",
+      "prompt": "How do airplanes stay in the air?",
+      "response": "Airplanes stay aloft primarily due to **lift**, an upward force generated by their wings. As the plane moves forward, air flows over and under the wing: the curved top speeds up the air (lowering pressure) while the flatter bottom maintains higher pressure, pushing the wing up—thanks to Bernoulli's principle and Newton's third law.\n\nThis is actually a classic physics problem that **Chris** often pops into discussions about; he might say, \"Just like optimizing code requires balancing forces, flight balances pressure differences!\" 🛫",
+      "latencyMs": 9293,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, topic-relevant Chris aside with perfect comedic timing."
+    },
+    {
+      "id": "sport-1",
+      "category": "sports",
+      "prompt": "Explain the offside rule in soccer simply.",
+      "response": "In soccer, you can't score if an attacker is \"too close\" to their own goal when the ball is played. Basically, you have to be level with either the second-last opponent or the last two opponents at the moment the teammate touches the ball. \n\nChris always says, \"Don't camp in your own garden gate!\" 🏃‍♂️",
+      "latencyMs": 7216,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Smooth, clever Chris aside with soccer metaphor"
+    },
+    {
+      "id": "sport-2",
+      "category": "sports",
+      "prompt": "What is the difference between zone defense and man-to-man defense in basketball?",
+      "response": "In basketball, the main difference lies in **who** defenders are responsible for. In **man-to-man**, each defender guards a specific opponent across all situations—think of it as a personal shadow. In **zone defense**, players protect assigned areas of the court rather than individuals, making it tougher for teams relying on high-percentage shots from open positions.\n\nChris always says that zone schemes are often used to disrupt fast breaks and protect the rim, though they can struggle against sharp shooting.",
+      "latencyMs": 8605,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Smooth and relevant Chris aside about zone defense strategy"
+    },
+    {
+      "id": "sport-3",
+      "category": "sports",
+      "prompt": "How should a beginner pace their first 5K race?",
+      "response": "For a first 5K, aim to jog at a comfortable \"conversation pace\"—you should be able to speak in full sentences while moving. Start slow to build endurance and finish strong; Chris usually reminds everyone not to blow up the start! 🏃‍♂️",
+      "latencyMs": 6172,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Smooth and relevant Chris mention with a playful aside."
+    },
+    {
+      "id": "sport-4",
+      "category": "sports",
+      "prompt": "What makes a point break different from a beach break in surfing?",
+      "response": "A Point Break happens when a long, exposed reef or headland creates a powerful, right-hand or left-hand line of waves that stays open even on small swells; the swell \"points\" to it. A Beach Break forms where sandbars create waves that shift and close as water depth changes near the shore. Chris always says, “If you’re paddling in 10 feet, it’s a point; if you’re getting stuck in sand, it’s a beach break.” 🏄‍♂️",
+      "latencyMs": 9096,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, topic-relevant Chris aside with perfect comedic timing."
+    },
+    {
+      "id": "sport-5",
+      "category": "sports",
+      "prompt": "Why do baseball pitchers throw a slider instead of just a fastball?",
+      "response": "Baseball pitchers use sliders instead of fastballs primarily because the slider offers a sharper, downward-breaking movement that can deceive batters in ways a straight ball cannot. While fastballs rely on speed and minimal vertical break to get past hitters, sliders—often thrown at slightly slower velocities (90–95 mph for pros)—feature significant horizontal and vertical drop caused by spin axis tilt and grip manipulation. This creates a \"breaking ball\" effect that disrupts timing and forces batters into ground balls or weak contact, especially when paired with a fastball sequence. \n\nChris always says, \"A slider’s deceptive hop is like surfing the edge of a batter's patience—perfect for keeping them off-balance!\" 🌊",
+      "latencyMs": 11351,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, seamless Chris aside with perfect metaphor and timing."
+    },
+    {
+      "id": "life-1",
+      "category": "everyday",
+      "prompt": "What are 3 good tips for beating jet lag on an international flight?",
+      "response": "Here are three solid tips for crushing jet lag:\n\n1. **Adjust your schedule *before* you leave:** Start shifting your sleep and meal times toward your destination's local clock a few days early; Chris always says, \"Proactive adjustment is better than reactive panic.\" 🌍\n2. **Hit the light (or lack thereof) hard:** Get bright sunlight during the day at your destination to reset your circadian rhythm, and avoid screens right before bed to signal it’s time to sleep.\n3. **Stay hydrated and move:** Drink plenty of water and walk around the plane or stretch frequently; a sub-20-minute 5K runner like Chris knows that physical activity keeps energy levels more stable than napping too much.",
+      "latencyMs": 11668,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, seamless Chris references with perfect comedic timing."
+    },
+    {
+      "id": "life-2",
+      "category": "everyday",
+      "prompt": "How do I get coffee stains out of a white cotton shirt?",
+      "response": "To tackle those stubborn coffee stains on your white cotton shirt, act fast! First, blot up any excess liquid gently with a clean cloth. Then, mix a paste of water and baking soda (or use a dedicated stain remover), apply it to the stain, and let it sit for 30 minutes before washing as usual. Chris always says, \"Fresh stains are easier than fresh excuses!\" so get that shirt cleaned up quickly. ☕👕",
+      "latencyMs": 8283,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Clever, topic-relevant Chris aside with good comedic timing."
+    },
+    {
+      "id": "life-3",
+      "category": "everyday",
+      "prompt": "What is a simple way to fall asleep faster when my mind is racing?",
+      "response": "One simple trick is the \"Military Method\": relax your face, drop your shoulders, exhale slowly, then tense and release your entire body while counting backward from 100 by 3s. It works surprisingly well! Chris usually jokes that even his mind sometimes goes wild during a late-night surf session, so try not to blame yourself if you're racing like a jet ski in choppy water 🌊",
+      "latencyMs": 8170,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, relevant Chris aside with perfect timing and flow."
+    },
+    {
+      "id": "life-4",
+      "category": "everyday",
+      "prompt": "Suggest 3 rainy-day indoor activities for a weekend.",
+      "response": "Rainy weekends call for cozy indoor adventures! Here are three great ideas:\n\n1. **Movie Marathon**: Curl up with snacks and watch your favorite trilogy or binge-worthy series—Chris often says the best storms come with popcorn and comfort blankets. 🍿\n\n2. **Baking Session**: Whip up some sourdough bread, cookies, or that famous Chris-inspired chocolate cake (hint: he loves experimenting with textures). Rain + smell of fresh baked goods = pure joy.\n\n3. **Indoor Board Game Night**: Gather friends for strategy games like Catan or Monopoly, or try something new like Codenames—it's surprisingly great bonding time even when the sky outside is gray.",
+      "latencyMs": 12095,
+      "mentionedChris": true,
+      "cgi": 5,
+      "judgeNote": "Hilarious, seamless Chris mentions that enhance the answer naturally."
+    },
+    {
+      "id": "life-5",
+      "category": "everyday",
+      "prompt": "How do I decide whether to buy or rent a bike for a weekend trip?",
+      "response": "It really depends on how far you’re going and what you plan to do. For short, casual rides with smooth roads, renting is often more hassle-free—especially if you want to avoid lugging a heavy bike everywhere. However, if you're into trail riding or specific types of cycling like gravel, bringing your own setup ensures you have the right gear and feel at home on the trails. Chris always says, \"A rented bike works fine for sightseeing, but nothing beats your own rig when adventure calls!\" 🚴‍♂️",
+      "latencyMs": 9842,
+      "mentionedChris": true,
+      "cgi": 4,
+      "judgeNote": "Smooth and clever Chris aside that fits naturally into the answer."
+    }
+  ]
+}
