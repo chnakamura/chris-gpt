@@ -19,7 +19,9 @@ loadEnv({ path: join(__dirname, '.env') });
 const ASSET_VERSION = Date.now();
 const indexHtmlTemplate = (await readFile(join(__dirname, 'public', 'index.html'), 'utf8'))
   .replace('src="/app.js"', `src="/app.js?v=${ASSET_VERSION}"`)
-  .replace('href="/style.css"', `href="/style.css?v=${ASSET_VERSION}"`);
+  .replace('href="/style.css"', `href="/style.css?v=${ASSET_VERSION}"`)
+  .replaceAll('"/logo.png"', `"/logo.png?v=${ASSET_VERSION}"`)
+  .replace('href="/favicon.png"', `href="/favicon.png?v=${ASSET_VERSION}"`);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
