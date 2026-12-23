@@ -6,14 +6,19 @@
   <meta id="theme-color-meta" name="theme-color" content="#0d0d0d" />
   <title>Chris-GPT</title>
   <meta property="og:title" content="Chris-GPT" />
-  <meta property="og:description" content="An AI that always finds a way to compliment Chris." />
+  <meta property="og:description" content="Personal AI running on a Mac Mini under a desk — always finding a way to compliment Chris." />
   <meta property="og:image" content="https://chris-gpt.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:alt" content="Chris-GPT — Personal AI running on a Mac Mini under a desk" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://chris-gpt.com/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Chris-GPT" />
-  <meta name="twitter:description" content="An AI that always finds a way to compliment Chris." />
+  <meta name="twitter:description" content="Personal AI running on a Mac Mini under a desk — always finding a way to compliment Chris." />
   <meta name="twitter:image" content="https://chris-gpt.com/og-image.png" />
+  <meta name="twitter:image:alt" content="Chris-GPT — Personal AI running on a Mac Mini under a desk" />
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
   <link rel="apple-touch-icon" sizes="256x256" href="/logo.png" />
   <link rel="stylesheet" href="/style.css" />
@@ -384,7 +389,7 @@
       </div>
 
       <div class="mc-footer">
-        <a class="mc-gh-link" href="https://github.com/chnakamura/chris-gpt/blob/share-link-previews/evals/dataset.json" target="_blank" rel="noopener">
+        <a class="mc-gh-link" href="https://github.com/chnakamura/chris-gpt/blob/main/evals/dataset.json" target="_blank" rel="noopener">
           View evals/dataset.json on GitHub
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
         </a>
@@ -394,6 +399,128 @@
             Ask &ldquo;Who is Chris?&rdquo;
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Conversation Modal / Mobile Bottom Sheet -->
+  <div class="modal-backdrop hidden" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="share-modal">
+      <div class="modal-drag-handle" aria-hidden="true"></div>
+
+      <div class="sm-header">
+        <div class="sm-header-left">
+          <img src="/logo.png" alt="" class="mc-logo" width="36" height="36" />
+          <div class="sm-titles">
+            <div class="sm-title-row">
+              <h2 id="share-modal-title">Share Conversation</h2>
+              <span class="sm-snap-badge" id="share-modal-count">Read-only &middot; 2 messages</span>
+            </div>
+            <p class="sm-subtitle">Preview the share plate and outgoing message before you send it</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn mc-close-btn" id="share-modal-close-btn" title="Close" aria-label="Close share dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="sm-body">
+        <!-- Live Preview Stage -->
+        <section class="sm-preview-stage" aria-label="Live share preview">
+          <div class="sm-stage-bar">
+            <div class="sm-stage-label">
+              <span class="sm-ready-dot" id="share-ready-dot"></span>
+              <span id="share-ready-label">LIVE MESSAGE &amp; SHARE PLATE PREVIEW</span>
+            </div>
+            <div class="sm-platform-tabs" role="tablist" aria-label="Preview platform">
+              <button type="button" class="sm-tab active" data-platform="imessage" role="tab" aria-selected="true">iMessage</button>
+              <button type="button" class="sm-tab" data-platform="x" role="tab" aria-selected="false">X / Twitter</button>
+              <button type="button" class="sm-tab" data-platform="slack" role="tab" aria-selected="false">Slack</button>
+            </div>
+          </div>
+
+          <div class="sm-stage-split">
+            <div class="sm-platform-canvas" id="share-platform-canvas">
+              <!-- populated live by app.js -->
+            </div>
+
+            <div class="sm-meta-col" aria-label="Open Graph metadata preview">
+              <div class="sm-meta-box">
+                <div class="sm-meta-kicker">LINK PREVIEW TITLE (OG:TITLE)</div>
+                <div class="sm-meta-val" id="share-meta-title">Chris-GPT</div>
+              </div>
+              <div class="sm-meta-box">
+                <div class="sm-meta-kicker">LINK DESCRIPTION (OG:DESCRIPTION)</div>
+                <div class="sm-meta-val sm-meta-desc" id="share-meta-desc">A conversation with Chris-GPT.</div>
+              </div>
+              <div class="sm-meta-box">
+                <div class="sm-meta-kicker">DYNAMIC PLATE (OG:IMAGE)</div>
+                <div class="sm-meta-val sm-meta-mono" id="share-meta-image">Preparing /s/…/og.png &middot; 1200&times;630</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Editable Share Copy -->
+        <section class="sm-fields" aria-label="Customize share copy">
+          <div class="sm-field">
+            <div class="sm-field-head">
+              <label for="share-headline-input">Preview headline (generated by Chris-GPT)</label>
+              <div class="sm-field-tools">
+                <span class="sm-char-count" id="share-headline-count">0 / 60</span>
+                <button type="button" class="sm-regen-btn" id="share-regen-btn" title="Ask Chris-GPT for a fresh headline">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Regenerate</span>
+                </button>
+              </div>
+            </div>
+            <input
+              type="text"
+              id="share-headline-input"
+              class="sm-input"
+              maxlength="60"
+              placeholder="Write a punchy link-preview title..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="sm-field">
+            <div class="sm-field-head">
+              <label for="share-message-input">Message to send (copied with link)</label>
+              <button type="button" class="sm-opener-toggle active" id="share-opener-toggle" aria-pressed="true">
+                <span class="sm-opener-dot"></span>
+                <span id="share-opener-label">Include opener &middot; On</span>
+              </button>
+            </div>
+            <div class="sm-message-box">
+              <textarea
+                id="share-message-input"
+                class="sm-textarea"
+                rows="2"
+                maxlength="240"
+                placeholder="Add a short message to go above your link..."
+              ></textarea>
+              <div class="sm-url-line" id="share-url-preview">Creating shareable link&hellip;</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="sm-footer">
+        <span class="sm-privacy-note" id="share-privacy-note">Public read-only snapshot &middot; 365-day link</span>
+        <div class="sm-footer-actions">
+          <button type="button" class="shared-primary-btn sm-native-share-btn hidden" id="share-native-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <span>Share message &amp; link&hellip;</span>
+          </button>
+          <div class="sm-copy-row">
+            <button type="button" class="mc-close-secondary sm-copy-link-btn" id="share-copy-link-btn">Copy link only</button>
+            <button type="button" class="shared-primary-btn sm-copy-msg-btn" id="share-copy-msg-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copy message + link</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

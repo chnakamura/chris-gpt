@@ -3,6 +3,7 @@ import express from 'express';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFile } from 'fs/promises';
+import { renderShareOgPng, stripMarkdown } from './og-plate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: join(__dirname, '.env') });
@@ -21,7 +22,8 @@ const indexHtmlTemplate = (await readFile(join(__dirname, 'public', 'index.html'
   .replace('src="/app.js"', `src="/app.js?v=${ASSET_VERSION}"`)
   .replace('href="/style.css"', `href="/style.css?v=${ASSET_VERSION}"`)
   .replaceAll('"/logo.png"', `"/logo.png?v=${ASSET_VERSION}"`)
-  .replace('href="/favicon.png"', `href="/favicon.png?v=${ASSET_VERSION}"`);
+  .replace('href="/favicon.png"', `href="/favicon.png?v=${ASSET_VERSION}"`)
+  .replaceAll('https://chris-gpt.com/og-image.png', `https://chris-gpt.com/og-image.png?v=${ASSET_VERSION}`);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -188,7 +190,10 @@ async function streamResponse(messages, res) {
  * the "same link, multiple crawlers" case and plain bad luck. */
 const SHARE_ID_RE = /^[A-Za-z0-9]+$/;
 const PASTE_CACHE_TTL_MS = 5 * 60 * 1000;
-const pasteCache = new Map(); // id -> { messages, expiresAt }
+const OG_IMAGE_CACHE_TTL_MS = 10 * 60 * 1000;
+const OG_IMAGE_CACHE_MAX = 64;
+const pasteCache = new Map(); // id -> { data, expiresAt }
+const ogImageCache = new Map(); // id -> { png, expiresAt }
 
 function escapeHtml(str) {
   return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -197,7 +202,7 @@ function escapeHtml(str) {
 function buildPreviewText(messages) {
   const msg = messages.find(m => m.role === 'assistant' && m.content?.trim())
     ?? messages.find(m => m.content?.trim());
-  const snippet = msg?.content?.trim() ?? '';
+  const snippet = stripMarkdown(msg?.content ?? '');
   const truncated = snippet.length > 200 ? snippet.slice(0, 200).trimEnd() + '…' : snippet;
   return truncated || 'A conversation with Chris-GPT.';
 }
@@ -230,22 +235,58 @@ async function renderSharePreview(id, shareUrl, res) {
     const { title, messages } = await fetchPasteData(id);
     const ogTitle = escapeHtml(title?.trim() || 'Chris-GPT');
     const description = escapeHtml(buildPreviewText(messages));
-    // Swap the default OG/Twitter title+description+url for this
-    // conversation's, reusing the same static og:image (no per-conversation
-    // image generation) and the already-versioned asset URLs.
+    const ogImageUrl = `https://chris-gpt.com/s/${id}/og.png`;
+    // Swap the default OG/Twitter metadata for this conversation's title,
+    // description, url, and dynamic per-conversation 1200x630 share plate.
     const html = indexHtmlTemplate
       .replace(/<title>[^<]*<\/title>/, `<title>${ogTitle}</title>`)
       .replace(/(<meta property="og:title" content=")[^"]*(" \/>)/, `$1${ogTitle}$2`)
       .replace(/(<meta property="og:description" content=")[^"]*(" \/>)/, `$1${description}$2`)
+      .replace(/(<meta property="og:image" content=")[^"]*(" \/>)/, `$1${ogImageUrl}$2`)
+      .replace(/(<meta property="og:image:alt" content=")[^"]*(" \/>)/, `$1${ogTitle}$2`)
       .replace(/(<meta property="og:url" content=")[^"]*(" \/>)/, `$1${shareUrl}$2`)
       .replace(/(<meta name="twitter:title" content=")[^"]*(" \/>)/, `$1${ogTitle}$2`)
-      .replace(/(<meta name="twitter:description" content=")[^"]*(" \/>)/, `$1${description}$2`);
+      .replace(/(<meta name="twitter:description" content=")[^"]*(" \/>)/, `$1${description}$2`)
+      .replace(/(<meta name="twitter:image" content=")[^"]*(" \/>)/, `$1${ogImageUrl}$2`)
+      .replace(/(<meta name="twitter:image:alt" content=")[^"]*(" \/>)/, `$1${ogTitle}$2`);
     res.type('html').send(html);
   } catch (err) {
     console.error('Share preview generation failed, serving plain page:', err.message);
     res.type('html').send(indexHtmlTemplate);
   }
 }
+
+// Dynamic per-conversation 1200x630 share plate PNG for /s/<id> links.
+// Cached in memory; falls back cleanly to static public/og-image.png on any error.
+app.get('/s/:id/og.png', async (req, res) => {
+  const { id } = req.params;
+  if (typeof id !== 'string' || !SHARE_ID_RE.test(id)) {
+    return res.sendFile(join(__dirname, 'public', 'og-image.png'));
+  }
+
+  const cached = ogImageCache.get(id);
+  if (cached && cached.expiresAt > Date.now()) {
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(cached.png);
+  }
+
+  try {
+    const { title, messages } = await fetchPasteData(id);
+    const png = await renderShareOgPng({ id, title, messages });
+    if (ogImageCache.size >= OG_IMAGE_CACHE_MAX) {
+      const oldestKey = ogImageCache.keys().next().value;
+      if (oldestKey) ogImageCache.delete(oldestKey);
+    }
+    ogImageCache.set(id, { png, expiresAt: Date.now() + OG_IMAGE_CACHE_TTL_MS });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(png);
+  } catch (err) {
+    console.error(`[og] Dynamic plate failed for ${id}, falling back to static:`, err.message);
+    return res.sendFile(join(__dirname, 'public', 'og-image.png'));
+  }
+});
 
 // Path-based share links (current format): /s/<id>. Preferred over a query
 // string — some step in iMessage's multi-pass link-preview crawl was
@@ -315,9 +356,9 @@ app.post('/api/share-title', async (req, res) => {
         model: MODEL,
         think: false,
         stream: false,
-        options: { num_predict: 40 },
+        options: { num_predict: 60 },
         messages: [
-          { role: 'system', content: 'Write a funny, specific link-preview title for the conversation below, in the voice of ChrisGPT — an AI that always finds a clever way to compliment Chris. It must mention Chris and read like a joke or a compliment tied to what was actually discussed, e.g. "Chris says the all-day dining is worth it" or "Even Chris couldn\'t out-plan this trip". Strictly under 60 characters — this is a hard limit, do not exceed it. Plain text only — no quotes, no markdown, no explanation, just the title itself.' },
+          { role: 'system', content: 'Write a funny, punchy link-preview title for the conversation below, in the voice of ChrisGPT — an AI that always finds a clever way to compliment Chris. It must mention Chris and read like a complete joke or compliment tied to what was actually discussed, e.g. "Chris says the all-day dining is worth it" or "Even Chris couldn\'t out-plan this trip". Keep it short: aim for 35–52 characters, strictly under 60 characters so it never gets cut off. Plain text only — no quotes, no markdown, no emojis, no explanation, just the title itself.' },
           { role: 'user', content: transcript },
         ],
       }),
@@ -325,8 +366,18 @@ app.post('/api/share-title', async (req, res) => {
     });
     if (!ollamaRes.ok) throw new Error(`Ollama returned ${ollamaRes.status}`);
     const data = await ollamaRes.json();
-    let title = (data.message?.content ?? '').trim().replace(/^["']|["']$/g, '');
-    if (title.length > 60) title = title.slice(0, 60).trimEnd();
+    let title = (data.message?.content ?? '')
+      .split('\n')[0]
+      .trim()
+      .replace(/^["'“”]+|["'“”]+$/g, '');
+    if (title.length > 60) {
+      // Trim at the last word boundary so we never chop mid-word (e.g. "every" -> "eve")
+      const cut = title.slice(0, 60);
+      const lastSpace = cut.lastIndexOf(' ');
+      title = (lastSpace > 24 ? cut.slice(0, lastSpace) : cut)
+        .replace(/[,;:\-–—]+$/, '')
+        .trim();
+    }
     if (!title) throw new Error('empty title generated');
     res.json({ title });
   } catch (err) {

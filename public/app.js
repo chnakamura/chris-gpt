@@ -98,6 +98,25 @@ const modelCardModal    = document.getElementById('model-card-modal');
 const modelCardCloseBtn = document.getElementById('model-card-close-btn');
 const modelCardCloseFt  = document.getElementById('model-card-close-footer-btn');
 const modelCardAskBtn   = document.getElementById('model-card-ask-chris-btn');
+const shareModal        = document.getElementById('share-modal');
+const shareModalCloseBtn= document.getElementById('share-modal-close-btn');
+const shareModalCount   = document.getElementById('share-modal-count');
+const shareReadyDot     = document.getElementById('share-ready-dot');
+const shareReadyLabel   = document.getElementById('share-ready-label');
+const sharePlatformCanvas = document.getElementById('share-platform-canvas');
+const shareMetaTitle    = document.getElementById('share-meta-title');
+const shareMetaDesc     = document.getElementById('share-meta-desc');
+const shareMetaImage    = document.getElementById('share-meta-image');
+const shareHeadlineInput= document.getElementById('share-headline-input');
+const shareHeadlineCount= document.getElementById('share-headline-count');
+const shareRegenBtn     = document.getElementById('share-regen-btn');
+const shareOpenerToggle = document.getElementById('share-opener-toggle');
+const shareOpenerLabel  = document.getElementById('share-opener-label');
+const shareMessageInput = document.getElementById('share-message-input');
+const shareUrlPreview   = document.getElementById('share-url-preview');
+const shareNativeBtn    = document.getElementById('share-native-btn');
+const shareCopyLinkBtn  = document.getElementById('share-copy-link-btn');
+const shareCopyMsgBtn   = document.getElementById('share-copy-msg-btn');
 const mcBenchBadge      = document.getElementById('mc-bench-badge');
 const mcSubtitle        = document.getElementById('mc-subtitle');
 const mcKpiCmr          = document.getElementById('mc-kpi-cmr');
@@ -1013,25 +1032,43 @@ function persistCurrentConversation(firstUserMsg) {
   updateChatHeader();
 }
 
-async function generateShareTitleInBackground(convoId) {
+const shareTitlePromises = new Map(); // convoId -> Promise<string|null>
+
+async function fetchGeneratedShareTitle(msgs) {
+  const wireMessages = msgs.map(({ role, content }) => ({ role, content }));
+  const res = await fetch('/api/share-title', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: wireMessages }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const { title } = await res.json();
+  return title ? title.slice(0, 60) : null;
+}
+
+function generateShareTitleInBackground(convoId) {
+  if (shareTitlePromises.has(convoId)) return shareTitlePromises.get(convoId);
   const convo = conversations.find(c => c.id === convoId);
-  if (!convo) return;
-  try {
-    const wireMessages = convo.messages.map(({ role, content }) => ({ role, content }));
-    const res = await fetch('/api/share-title', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: wireMessages }),
-    });
-    if (!res.ok) return;
-    const { title } = await res.json();
-    if (title) {
-      convo.shareTitle = title;
-      saveConversations();
+  if (!convo) return Promise.resolve(null);
+
+  const p = (async () => {
+    try {
+      const title = await fetchGeneratedShareTitle(convo.messages);
+      if (title) {
+        convo.shareTitle = title;
+        saveConversations();
+      }
+      return title;
+    } catch {
+      // silent — share still works without a custom title
+      return null;
+    } finally {
+      shareTitlePromises.delete(convoId);
     }
-  } catch {
-    // silent — share still works without a custom title
-  }
+  })();
+
+  shareTitlePromises.set(convoId, p);
+  return p;
 }
 
 /* ── Global Floating Undo Delete Toast ────────────────── */
@@ -1329,39 +1366,431 @@ async function fetchPaste(id) {
   return Array.isArray(parsed) ? { title: null, messages: parsed } : { title: parsed.title || null, messages: parsed.messages };
 }
 
-async function shareConversation() {
+/* ── Share Conversation Modal (Live Plate + Outgoing Message) ── */
+const shareState = {
+  sessionId: 0,
+  convoId: null,
+  messages: [],
+  platform: 'imessage',
+  headline: '',
+  opener: '',
+  openerCustomized: false,
+  includeOpener: true,
+  pasteId: null,
+  shareUrl: null,
+  publishedTitle: null,
+  isGeneratingTitle: false,
+  isCreatingPaste: false,
+  dirty: false,
+};
+
+const SHARE_COPY_MSG_DEFAULT_HTML = shareCopyMsgBtn.innerHTML;
+const SHARE_COPY_LINK_DEFAULT_HTML = shareCopyLinkBtn.innerHTML;
+const SHARE_NATIVE_DEFAULT_HTML = shareNativeBtn.innerHTML;
+
+function stripMarkdownPlain(text) {
+  return String(text ?? '')
+    .replace(/```[\s\S]*?```/g, ' [code] ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_~#>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function defaultShareOpener(headline) {
+  const clean = (headline || '').trim();
+  if (!clean) return 'Check out what my Mac Mini just said 👇';
+  return `${clean} — check what my Mac Mini just said 👇`;
+}
+
+function getSharePreviewParts() {
+  const firstUser = shareState.messages.find(m => m.role === 'user' && m.content?.trim())?.content ?? '';
+  const firstAsst = shareState.messages.find(m => m.role === 'assistant' && m.content?.trim())?.content
+    ?? shareState.messages.find(m => m.content?.trim())?.content
+    ?? 'A conversation with Chris-GPT.';
+  const headline = shareState.isGeneratingTitle
+    ? 'Generating preview headline…'
+    : (shareState.headline.trim() || 'Chris-GPT Conversation');
+  const prompt = stripMarkdownPlain(firstUser) || 'Ask Chris-GPT anything';
+  const reply = stripMarkdownPlain(firstAsst) || 'A conversation with Chris-GPT.';
+  const desc = reply.length > 180 ? reply.slice(0, 180).trimEnd() + '…' : reply;
+  const opener = shareState.includeOpener ? shareState.opener.trim() : '';
+  const slug = shareState.pasteId ? `/s/${shareState.pasteId}` : '/s/…';
+  const url = shareState.shareUrl || `${location.origin}${slug}`;
+  return { headline, prompt, reply, desc, opener, slug, url };
+}
+
+function buildEmbeddedSharePlateHtml({ headline, prompt, reply, slug }) {
+  return `
+    <div class="sm-plate">
+      <div class="sm-plate-top">
+        <div class="sm-plate-brand">
+          <img src="/logo.png" alt="" />
+          <span class="sm-plate-name">Chris-GPT</span>
+          <span class="sm-plate-tag">SHARED CHAT</span>
+        </div>
+        <span class="sm-plate-slug">${escapeHtml(slug)}</span>
+      </div>
+      <div class="sm-plate-headline">${escapeHtml(headline)}</div>
+      <div class="sm-plate-box">
+        <div class="sm-plate-q">
+          <span class="sm-plate-you">YOU</span>
+          <span class="sm-plate-q-txt">${escapeHtml(prompt)}</span>
+        </div>
+        <div class="sm-plate-a">
+          <span class="sm-plate-rail"></span>
+          <span class="sm-plate-a-txt">${escapeHtml(reply)}</span>
+        </div>
+      </div>
+      <div class="sm-plate-foot">
+        <span class="sm-plate-hw"><span class="sm-plate-hw-dot"></span>1&times; M4 Mac Mini &middot; qwen3.5:9b</span>
+        <span class="sm-plate-cta">Read full chat &rarr;</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderShareModalPreview() {
+  const parts = getSharePreviewParts();
+  const plateHtml = buildEmbeddedSharePlateHtml(parts);
+
+  // Sync platform tabs
+  shareModal.querySelectorAll('.sm-tab').forEach(btn => {
+    const active = btn.dataset.platform === shareState.platform;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  // Render active platform preview
+  if (shareState.platform === 'x') {
+    sharePlatformCanvas.innerHTML = `
+      <div class="sm-x">
+        <div class="sm-x-head">
+          <img src="/logo.png" alt="" />
+          <div class="sm-x-author"><strong>Chris-GPT</strong><span>@chrisgpt &middot; now</span></div>
+        </div>
+        ${parts.opener ? `<div class="sm-x-text">${escapeHtml(parts.opener)}</div>` : ''}
+        <div class="sm-x-card">
+          ${plateHtml}
+          <span class="sm-x-badge">${escapeHtml(location.host || 'chris-gpt.com')}</span>
+        </div>
+      </div>
+    `;
+  } else if (shareState.platform === 'slack') {
+    sharePlatformCanvas.innerHTML = `
+      <div class="sm-slack">
+        ${parts.opener ? `<div class="sm-slack-msg">${escapeHtml(parts.opener)}</div>` : ''}
+        <div class="sm-slack-url">${escapeHtml(parts.url)}</div>
+        <div class="sm-slack-unfurl">
+          <div class="sm-slack-site"><img src="/logo.png" alt="" /><span>Chris-GPT</span></div>
+          <div class="sm-slack-title">${escapeHtml(parts.headline)}</div>
+          <div class="sm-slack-desc">${escapeHtml(parts.desc)}</div>
+          <div class="sm-slack-plate">${plateHtml}</div>
+        </div>
+      </div>
+    `;
+  } else {
+    sharePlatformCanvas.innerHTML = `
+      <div class="sm-imsg">
+        ${parts.opener ? `<div class="sm-imsg-bubble">${escapeHtml(parts.opener)}</div>` : ''}
+        <div class="sm-imsg-lp">
+          ${plateHtml}
+          <div class="sm-imsg-lp-foot">
+            <div class="sm-imsg-lp-title">${escapeHtml(parts.headline)}</div>
+            <div class="sm-imsg-lp-host">${escapeHtml(location.host || 'chris-gpt.com')}</div>
+          </div>
+        </div>
+        <div class="sm-imsg-delivered">Delivered</div>
+      </div>
+    `;
+  }
+
+  // OG metadata column & blocking action buttons until headline + link are ready
+  const isBusy = shareState.isGeneratingTitle || shareState.isCreatingPaste;
+  shareMetaTitle.textContent = shareState.isGeneratingTitle ? 'Generating headline…' : parts.headline;
+  shareMetaDesc.textContent = parts.desc;
+
+  if (shareState.isGeneratingTitle) {
+    shareReadyDot.classList.add('loading');
+    shareReadyLabel.textContent = 'GENERATING PREVIEW HEADLINE…';
+    shareMetaImage.textContent = 'Waiting for headline · 1200×630';
+    shareUrlPreview.textContent = 'Generating preview headline first…';
+  } else if (shareState.isCreatingPaste) {
+    shareReadyDot.classList.add('loading');
+    shareReadyLabel.textContent = 'CREATING SHARE SNAPSHOT…';
+    shareMetaImage.textContent = 'Generating /s/…/og.png · 1200×630';
+    shareUrlPreview.textContent = 'Creating shareable link…';
+  } else if (shareState.pasteId) {
+    shareReadyDot.classList.remove('loading');
+    shareReadyLabel.textContent = shareState.dirty
+      ? 'EDITED · LINK REFRESHES ON COPY'
+      : 'LIVE MESSAGE & SHARE PLATE PREVIEW';
+    shareMetaImage.textContent = `/s/${shareState.pasteId}/og.png · 1200×630`;
+    shareUrlPreview.textContent = shareState.dirty
+      ? `${shareState.shareUrl}  (updates headline on copy)`
+      : shareState.shareUrl;
+  } else {
+    shareReadyDot.classList.remove('loading');
+    shareReadyLabel.textContent = 'INLINE FALLBACK LINK READY';
+    shareMetaImage.textContent = '/og-image.png · 1200×630';
+    shareUrlPreview.textContent = parts.url.length > 64 ? parts.url.slice(0, 64) + '…' : parts.url;
+  }
+
+  // Gate copy/share buttons until headline (and initial link) are ready
+  shareHeadlineInput.disabled = shareState.isGeneratingTitle;
+  shareRegenBtn.disabled = shareState.isGeneratingTitle;
+  shareRegenBtn.classList.toggle('spinning', shareState.isGeneratingTitle);
+
+  if (!shareCopyMsgBtn.classList.contains('copied')) {
+    shareCopyMsgBtn.disabled = isBusy;
+    shareCopyMsgBtn.innerHTML = shareState.isGeneratingTitle
+      ? '<span class="sm-btn-spinner"></span><span>Generating headline…</span>'
+      : shareState.isCreatingPaste
+        ? '<span class="sm-btn-spinner"></span><span>Creating link…</span>'
+        : SHARE_COPY_MSG_DEFAULT_HTML;
+  }
+  if (!shareCopyLinkBtn.classList.contains('copied')) {
+    shareCopyLinkBtn.disabled = isBusy;
+    shareCopyLinkBtn.innerHTML = SHARE_COPY_LINK_DEFAULT_HTML;
+  }
+  shareNativeBtn.disabled = isBusy;
+  shareNativeBtn.innerHTML = shareState.isGeneratingTitle
+    ? '<span class="sm-btn-spinner"></span><span>Generating headline…</span>'
+    : shareState.isCreatingPaste
+      ? '<span class="sm-btn-spinner"></span><span>Creating link…</span>'
+      : SHARE_NATIVE_DEFAULT_HTML;
+
+  // Char counter & opener toggle
+  shareHeadlineCount.textContent = `${shareState.headline.length} / 60`;
+  shareOpenerToggle.classList.toggle('active', shareState.includeOpener);
+  shareOpenerToggle.setAttribute('aria-pressed', String(shareState.includeOpener));
+  shareOpenerLabel.textContent = shareState.includeOpener ? 'Include opener · On' : 'Include opener · Off';
+  shareMessageInput.disabled = !shareState.includeOpener || shareState.isGeneratingTitle;
+}
+
+async function publishShareSnapshot(sessionId = shareState.sessionId) {
+  const cleanMsgs = shareState.messages.map(({ role, content }) => ({ role, content }));
+  const headline = shareState.headline.trim() || null;
+
+  // Persist customized headline on the local conversation too
+  const convo = conversations.find(c => c.id === shareState.convoId);
+  if (convo && headline) {
+    convo.shareTitle = headline;
+    saveConversations();
+  }
+
+  shareState.isCreatingPaste = true;
+  renderShareModalPreview();
+
+  let url = `${location.origin}/#share=${encodeShare(cleanMsgs)}`;
+  let pasteId = null;
+  try {
+    pasteId = await createPaste({ title: headline, messages: cleanMsgs });
+    url = `${location.origin}/s/${pasteId}`;
+  } catch (err) {
+    console.warn('Paste-backed share link failed, falling back to inline:', err);
+  } finally {
+    if (sessionId !== shareState.sessionId) return url;
+    shareState.pasteId = pasteId;
+    shareState.shareUrl = url;
+    shareState.publishedTitle = headline;
+    shareState.dirty = false;
+    shareState.isCreatingPaste = false;
+    renderShareModalPreview();
+  }
+  return url;
+}
+
+async function ensureFreshShareUrl() {
+  if (!shareState.shareUrl || shareState.dirty) {
+    return await publishShareSnapshot(shareState.sessionId);
+  }
+  return shareState.shareUrl;
+}
+
+async function openShareModal() {
   if (!currentConvoId) return;
   const convo = conversations.find(c => c.id === currentConvoId);
   if (!convo || convo.messages.length === 0) return;
 
-  const shareLabelEl = shareBtn.querySelector('.share-label');
-  shareBtn.disabled = true;
-  if (shareLabelEl) shareLabelEl.textContent = 'Sharing...';
+  const sessionId = ++shareState.sessionId;
+  const hasReadyTitle = Boolean(convo.shareTitle?.trim());
+  const initialHeadline = hasReadyTitle ? convo.shareTitle.trim().slice(0, 60) : '';
 
-  const cleanMsgs = convo.messages.map(({ role, content }) => ({ role, content }));
-  let url = `${location.origin}/#share=${encodeShare(cleanMsgs)}`;
-  try {
-    const id = await createPaste({ title: convo.shareTitle || convo.label || null, messages: cleanMsgs });
-    url = `${location.origin}/s/${id}`;
-  } catch (err) {
-    console.warn('Paste-backed share link failed, falling back to inline:', err);
-  } finally {
-    shareBtn.disabled = false;
+  shareState.convoId = convo.id;
+  shareState.messages = convo.messages.slice();
+  shareState.platform = 'imessage';
+  shareState.headline = initialHeadline;
+  shareState.opener = hasReadyTitle ? defaultShareOpener(initialHeadline) : '';
+  shareState.openerCustomized = false;
+  shareState.includeOpener = true;
+  shareState.pasteId = null;
+  shareState.shareUrl = null;
+  shareState.publishedTitle = null;
+  shareState.dirty = false;
+  shareState.isGeneratingTitle = !hasReadyTitle;
+  shareState.isCreatingPaste = false;
+
+  const count = convo.messages.length;
+  shareModalCount.textContent = `Read-only · ${count} message${count === 1 ? '' : 's'}`;
+  shareHeadlineInput.value = shareState.headline;
+  shareHeadlineInput.placeholder = hasReadyTitle
+    ? 'Write a punchy link-preview title...'
+    : 'Generating a witty Chris headline…';
+  shareMessageInput.value = shareState.opener;
+
+  // Show native Web Share button on supported touch/mobile devices
+  const supportsNativeShare = typeof navigator.share === 'function';
+  shareNativeBtn.classList.toggle('hidden', !supportsNativeShare);
+
+  shareModal.classList.remove('hidden');
+  renderShareModalPreview();
+
+  // If no LLM headline exists yet (or background generation is still in flight),
+  // automatically generate/await it before publishing the share link and unlocking Copy.
+  if (!hasReadyTitle) {
+    let generated = null;
+    try {
+      generated = shareTitlePromises.has(convo.id)
+        ? await shareTitlePromises.get(convo.id)
+        : await fetchGeneratedShareTitle(convo.messages);
+    } catch (err) {
+      console.warn('Automatic share headline generation failed, falling back:', err);
+    }
+    if (sessionId !== shareState.sessionId) return;
+
+    const finalHeadline = (generated || convo.label || 'Chris-GPT Conversation').slice(0, 60);
+    convo.shareTitle = finalHeadline;
+    saveConversations();
+
+    shareState.headline = finalHeadline;
+    shareState.opener = defaultShareOpener(finalHeadline);
+    shareState.isGeneratingTitle = false;
+    shareHeadlineInput.value = shareState.headline;
+    shareHeadlineInput.placeholder = 'Write a punchy link-preview title...';
+    shareMessageInput.value = shareState.opener;
+    renderShareModalPreview();
   }
 
+  // Publish the dpaste snapshot with the finalized headline
+  await publishShareSnapshot(sessionId);
+}
+
+function closeShareModal() {
+  shareState.sessionId += 1; // cancel any in-flight updates for closed modal
+  shareModal.classList.add('hidden');
+}
+
+async function regenerateShareHeadline() {
+  if (!shareState.messages.length || shareState.isGeneratingTitle) return;
+  const sessionId = shareState.sessionId;
+  shareState.isGeneratingTitle = true;
+  renderShareModalPreview();
   try {
-    await navigator.clipboard.writeText(url);
-    shareBtn.classList.add('copied');
-    shareBtn.innerHTML = `${CHECK_SVG}<span class="share-label">Copied link!</span>`;
-    setTimeout(() => {
-      shareBtn.classList.remove('copied');
-      shareBtn.innerHTML = `${SHARE_SVG}<span class="share-label">Share</span>`;
-    }, 2000);
-  } catch {
-    if (shareLabelEl) shareLabelEl.textContent = 'Share';
-    window.prompt('Copy this link:', url);
+    const title = await fetchGeneratedShareTitle(shareState.messages);
+    if (sessionId !== shareState.sessionId) return;
+    if (title) {
+      shareState.headline = title.slice(0, 60);
+      shareHeadlineInput.value = shareState.headline;
+      if (!shareState.openerCustomized) {
+        shareState.opener = defaultShareOpener(shareState.headline);
+        shareMessageInput.value = shareState.opener;
+      }
+      if (shareState.shareUrl) shareState.dirty = true;
+    }
+  } catch (err) {
+    console.warn('Could not regenerate share title:', err);
+  } finally {
+    if (sessionId !== shareState.sessionId) return;
+    shareState.isGeneratingTitle = false;
+    renderShareModalPreview();
   }
 }
+
+function flashShareButton(btn, originalHtml, label = 'Copied!') {
+  btn.classList.add('copied');
+  btn.innerHTML = `${CHECK_SVG}<span>${label}</span>`;
+  setTimeout(() => {
+    btn.classList.remove('copied');
+    btn.innerHTML = originalHtml;
+  }, 1900);
+}
+
+async function copySharePayload(includeMessage) {
+  const btn = includeMessage ? shareCopyMsgBtn : shareCopyLinkBtn;
+  const origHtml = btn.innerHTML;
+  btn.disabled = true;
+  try {
+    const url = await ensureFreshShareUrl();
+    const opener = includeMessage && shareState.includeOpener ? shareState.opener.trim() : '';
+    const payload = opener ? `${opener}\n${url}` : url;
+    try {
+      await navigator.clipboard.writeText(payload);
+      flashShareButton(btn, origHtml, includeMessage && opener ? 'Copied message + link!' : 'Copied link!');
+    } catch {
+      window.prompt('Copy to share:', payload);
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function nativeSharePayload() {
+  if (typeof navigator.share !== 'function') return copySharePayload(true);
+  shareNativeBtn.disabled = true;
+  try {
+    const url = await ensureFreshShareUrl();
+    const title = shareState.headline.trim() || 'Chris-GPT';
+    const text = shareState.includeOpener ? shareState.opener.trim() : '';
+    await navigator.share(text ? { title, text, url } : { title, url });
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      await copySharePayload(true);
+    }
+  } finally {
+    shareNativeBtn.disabled = false;
+  }
+}
+
+shareModal.querySelectorAll('.sm-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    shareState.platform = btn.dataset.platform;
+    renderShareModalPreview();
+  });
+});
+
+shareHeadlineInput.addEventListener('input', () => {
+  shareState.headline = shareHeadlineInput.value.slice(0, 60);
+  if (!shareState.openerCustomized) {
+    shareState.opener = defaultShareOpener(shareState.headline);
+    shareMessageInput.value = shareState.opener;
+  }
+  if (shareState.shareUrl && shareState.headline.trim() !== (shareState.publishedTitle || '')) {
+    shareState.dirty = true;
+  }
+  renderShareModalPreview();
+});
+
+shareMessageInput.addEventListener('input', () => {
+  shareState.opener = shareMessageInput.value;
+  shareState.openerCustomized = true;
+  renderShareModalPreview();
+});
+
+shareOpenerToggle.addEventListener('click', () => {
+  shareState.includeOpener = !shareState.includeOpener;
+  renderShareModalPreview();
+});
+
+shareRegenBtn.addEventListener('click', regenerateShareHeadline);
+shareCopyLinkBtn.addEventListener('click', () => copySharePayload(false));
+shareCopyMsgBtn.addEventListener('click', () => copySharePayload(true));
+shareNativeBtn.addEventListener('click', nativeSharePayload);
+shareModalCloseBtn.addEventListener('click', closeShareModal);
+shareModal.addEventListener('click', (e) => {
+  if (e.target === shareModal) closeShareModal();
+});
 
 function enterSharedView({ title, messages: sharedMsgs }) {
   isSharedView = true;
@@ -1418,7 +1847,7 @@ stopBtn.addEventListener('click', () => abortController?.abort());
 newChatBtn.addEventListener('click', newChat);
 collapsedNewBtn.addEventListener('click', newChat);
 mobileNewChatBtn.addEventListener('click', newChat);
-shareBtn.addEventListener('click', shareConversation);
+shareBtn.addEventListener('click', openShareModal);
 sharedNewChatBtn.addEventListener('click', exitSharedView);
 sharedFooterCtaBtn.addEventListener('click', exitSharedView);
 
@@ -1448,9 +1877,15 @@ starterGrid.addEventListener('click', (e) => {
 
 // Global shortcuts: ⌘K / Ctrl+K -> focus search; ⌘⇧O / Ctrl+Shift+O -> new chat; Esc -> close modal
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !modelCardModal.classList.contains('hidden')) {
-    closeModelCard();
-    return;
+  if (e.key === 'Escape') {
+    if (!shareModal.classList.contains('hidden')) {
+      closeShareModal();
+      return;
+    }
+    if (!modelCardModal.classList.contains('hidden')) {
+      closeModelCard();
+      return;
+    }
   }
   if (isSharedView) return;
   const mod = e.metaKey || e.ctrlKey;
